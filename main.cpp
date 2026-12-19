@@ -9,6 +9,10 @@
 #include <stdexcept>
 #include <vector>
 
+#ifndef SHADER_FILE_PATH
+#define SHADER_FILE_PATH "shaders/slang.spv"
+#endif
+
 #if defined(__INTELLISENSE__) || !defined(USE_CPP20_MODULES)
 #	include <vulkan/vulkan_raii.hpp>
 #else
@@ -325,7 +329,7 @@ private:
     }
 
     void createGraphicsPipeline() {
-        vk::raii::ShaderModule shaderModule = createShaderModule(readFile("shaders/slang.spv"));
+        vk::raii::ShaderModule shaderModule = createShaderModule(readFile(SHADER_FILE_PATH));
 
         vk::PipelineShaderStageCreateInfo vertShaderStageInfo{
             .stage = vk::ShaderStageFlagBits::eVertex, .module = shaderModule, .pName = "vertMain"
