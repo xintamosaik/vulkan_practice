@@ -73,15 +73,24 @@ private:
     std::vector<vk::raii::Fence> inFlightFences;
     uint32_t frameIndex = 0;
 
+    bool framebufferResized = false;
+
     std::vector<const char *> requiredDeviceExtension = {
         vk::KHRSwapchainExtensionName
     };
 
     void initWindow() {
         glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
-        glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE);
+        glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
 
         window = glfwCreateWindow(WIDTH, HEIGHT, "Vulkan", nullptr, nullptr);
+        glfwSetWindowUserPointer(window, this);
+        glfwSetFramebufferSizeCallback(window, framebufferResizeCallback);
+    }
+
+    static void framebufferResizeCallback(GLFWwindow *window, int width, int height) {
+        auto app = reinterpret_cast<HelloTriangleApplication *>(glfwGetWindowUserPointer(window));
+        app->framebufferResized = true;
     }
 
     void initVulkan() {
@@ -103,11 +112,35 @@ private:
             glfwPollEvents();
             drawFrame();
         }
+
         device.waitIdle();
+    }
+
+    void cleanupSwapChain() {
+        swapChainImageViews.clear();
+        swapChain = nullptr;
     }
 
     void cleanup() {
         // GLFW is torn down by glfwGuard (see glfw_guard.h), not here.
+    }
+
+    void recreateSwapChain() {
+        int width = 0, height = 0;
+        glfwGetFramebufferSize(window, &width, &height);
+        while ((width == 0 || height == 0) && !glfwWindowShouldClose(window)) {
+            glfwGetFramebufferSize(window, &width, &height);
+            glfwWaitEvents();
+        }
+        if (glfwWindowShouldClose(window)) {
+            return;
+        }
+
+        device.waitIdle();
+
+        cleanupSwapChain();
+        createSwapChain();
+        createImageViews();
     }
 
     void createInstance() {
@@ -420,6 +453,7 @@ private:
     }
 
     void createCommandBuffers() {
+        commandBuffers.clear();
         vk::CommandBufferAllocateInfo allocInfo{
             .commandPool = commandPool, .level = vk::CommandBufferLevel::ePrimary,
             .commandBufferCount = MAX_FRAMES_IN_FLIGHT
@@ -530,10 +564,25 @@ private:
         if (fenceResult != vk::Result::eSuccess) {
             throw std::runtime_error("failed to wait for fence!");
         }
-        device.resetFences(*inFlightFences[frameIndex]);
 
         auto [result, imageIndex] = swapChain.acquireNextImage(
             UINT64_MAX, *presentCompleteSemaphores[frameIndex], nullptr);
+
+        // Due to VULKAN_HPP_HANDLE_ERROR_OUT_OF_DATE_AS_SUCCESS being defined, eErrorOutOfDateKHR can be checked as a result
+        // here and does not need to be caught by an exception.
+        if (result == vk::Result::eErrorOutOfDateKHR) {
+            recreateSwapChain();
+            return;
+        }
+        // On other success codes than eSuccess and eSuboptimalKHR we just throw an exception.
+        // On any error code, acquire NextImage already threw an exception.
+        if (result != vk::Result::eSuccess && result != vk::Result::eSuboptimalKHR) {
+            assert(result == vk::Result::eTimeout || result == vk::Result::eNotReady);
+            throw std::runtime_error("failed to acquire swap chain image!");
+        }
+
+        // Only reset the fence if we are submitting work
+        device.resetFences(*inFlightFences[frameIndex]);
 
         commandBuffers[frameIndex].reset();
         recordCommandBuffer(imageIndex);
@@ -558,14 +607,15 @@ private:
             .pImageIndices = &imageIndex
         };
         result = queue.presentKHR(presentInfoKHR);
-        switch (result) {
-            case vk::Result::eSuccess:
-                break;
-            case vk::Result::eSuboptimalKHR:
-                std::cout << "vk::Queue::presentKHR returned vk::Result::eSuboptimalKHR !\n";
-                break;
-            default:
-                break; // an unexpected result is returned!
+        // Due to VULKAN_HPP_HANDLE_ERROR_OUT_OF_DATE_AS_SUCCESS being defined, eErrorOutOfDateKHR can be checked as a result
+        // here and does not need to be caught by an exception.
+        if ((result == vk::Result::eSuboptimalKHR) || (result == vk::Result::eErrorOutOfDateKHR) ||
+            framebufferResized) {
+            framebufferResized = false;
+            recreateSwapChain();
+        } else {
+            // There are no other success codes than eSuccess; on any error code, presentKHR already threw an exception.
+            assert(result == vk::Result::eSuccess);
         }
         frameIndex = (frameIndex + 1) % MAX_FRAMES_IN_FLIGHT;
     }
