@@ -12,14 +12,12 @@ import vulkan_hpp;
 #include <iostream>
 #include <stdexcept>
 
-const uint32_t WIDTH  = 800;
+const uint32_t WIDTH = 800;
 const uint32_t HEIGHT = 600;
 
-class HelloTriangleApplication
-{
+class HelloTriangleApplication {
 public:
-    void run()
-    {
+    void run() {
         initWindow();
         initVulkan();
         mainLoop();
@@ -32,42 +30,33 @@ private:
 
     GLFWwindow *window = nullptr;
 
-    void initWindow()
-    {
+    void initWindow() {
         glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
         glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE);
 
         window = glfwCreateWindow(WIDTH, HEIGHT, "Vulkan", nullptr, nullptr);
     }
 
-    void initVulkan()
-    {
+    void initVulkan() {
     }
 
-    void mainLoop()
-    {
-        while (!glfwWindowShouldClose(window))
-        {
+    void mainLoop() {
+        while (!glfwWindowShouldClose(window)) {
             glfwPollEvents();
         }
     }
 
-    void cleanup()
-    {
+    void cleanup() {
         // GLFW is torn down by glfwGuard (see glfw_guard.h), not here.
     }
 };
 
-int main()
-{
-    try
-    {
+int main() {
+    try {
         HelloTriangleApplication app;
         app.run();
         std::cout << "Hello Triangle!" << std::endl;
-    }
-    catch (const std::exception &e)
-    {
+    } catch (const std::exception &e) {
         std::cerr << e.what() << std::endl;
         return EXIT_FAILURE;
     }
