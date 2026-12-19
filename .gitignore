@@ -1,0 +1,4 @@
+/build-sdk/
+/build/
+.idea
+/cmake-build-debug/
