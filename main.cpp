@@ -337,10 +337,10 @@ private:
         uint32_t qfpIndex = 0;
         bool supportsGraphicsAndPresent =
                 std::ranges::any_of(queueFamilies,
-                                    [&candidateDevice, &surface = this->surface, &qfpIndex](auto const &qfp) {
+                                    [&candidateDevice, &candidateSurface = this->surface, &qfpIndex](auto const &qfp) {
                                         bool const suitable =
                                                 (qfp.queueFlags & vk::QueueFlagBits::eGraphics) && candidateDevice.
-                                                getSurfaceSupportKHR(qfpIndex, *surface);
+                                                getSurfaceSupportKHR(qfpIndex, *candidateSurface);
                                         qfpIndex++;
                                         return suitable;
                                     });
@@ -349,14 +349,14 @@ private:
         auto availableDeviceExtensions = candidateDevice.enumerateDeviceExtensionProperties();
         bool supportsAllRequiredExtensions =
                 std::ranges::all_of(requiredDeviceExtension,
-                                    [&availableDeviceExtensions](auto const &requiredDeviceExtension) {
+                                    [&availableDeviceExtensions](auto const &requiredExtension) {
                                         return std::ranges::any_of(availableDeviceExtensions,
-                                                                   [requiredDeviceExtension](
+                                                                   [requiredExtension](
                                                                        auto const &availableDeviceExtension) {
                                                                        return strcmp(
                                                                                   availableDeviceExtension.
                                                                                   extensionName,
-                                                                                  requiredDeviceExtension) == 0;
+                                                                                  requiredExtension) == 0;
                                                                    });
                                     });
 
@@ -377,8 +377,8 @@ private:
 
     void pickPhysicalDevice() {
         std::vector<vk::raii::PhysicalDevice> physicalDevices = instance.enumeratePhysicalDevices();
-        auto const devIter = std::ranges::find_if(physicalDevices, [&](auto const &physicalDevice) {
-            return isDeviceSuitable(physicalDevice);
+        auto const devIter = std::ranges::find_if(physicalDevices, [&](auto const &candidateDevice) {
+            return isDeviceSuitable(candidateDevice);
         });
         if (devIter == physicalDevices.end()) {
             throw std::runtime_error("failed to find a suitable GPU!");
@@ -683,7 +683,7 @@ private:
                          const vk::Format imageFormat,
                          const int32_t texWidth,
                          const int32_t texHeight,
-                         uint32_t mipLevels) const {
+                         uint32_t levelCount) const {
         // Check if image format supports linear blitting
         vk::FormatProperties formatProperties = physicalDevice.getFormatProperties(imageFormat);
         if (!(formatProperties.optimalTilingFeatures & vk::FormatFeatureFlagBits::eSampledImageFilterLinear)) {
@@ -704,7 +704,7 @@ private:
         int32_t mipWidth = texWidth;
         int32_t mipHeight = texHeight;
 
-        for (uint32_t i = 1; i < mipLevels; i++) {
+        for (uint32_t i = 1; i < levelCount; i++) {
             barrier.subresourceRange.baseMipLevel = i - 1;
             barrier.oldLayout = vk::ImageLayout::eTransferDstOptimal;
             barrier.newLayout = vk::ImageLayout::eTransferSrcOptimal;
@@ -742,7 +742,7 @@ private:
             }
         }
 
-        barrier.subresourceRange.baseMipLevel = mipLevels - 1;
+        barrier.subresourceRange.baseMipLevel = levelCount - 1;
         barrier.oldLayout = vk::ImageLayout::eTransferDstOptimal;
         barrier.newLayout = vk::ImageLayout::eShaderReadOnlyOptimal;
         barrier.srcAccessMask = vk::AccessFlagBits::eTransferWrite;
@@ -803,13 +803,13 @@ private:
     }
 
     [[nodiscard]] vk::raii::ImageView createImageView(vk::Image const &image, vk::Format format,
-                                                      vk::ImageAspectFlags aspectFlags, uint32_t mipLevels) const {
+                                                      vk::ImageAspectFlags aspectFlags, uint32_t levelCount) const {
         vk::ImageViewCreateInfo viewInfo{
             .image = image,
             .viewType = vk::ImageViewType::e2D,
             .format = format,
             .subresourceRange = {
-                .aspectMask = aspectFlags, .baseMipLevel = 0, .levelCount = mipLevels, .baseArrayLayer = 0,
+                .aspectMask = aspectFlags, .baseMipLevel = 0, .levelCount = levelCount, .baseArrayLayer = 0,
                 .layerCount = 1
             }
         };
@@ -819,7 +819,7 @@ private:
     [[nodiscard]] std::pair<vk::raii::Image, vk::raii::DeviceMemory>
     createImage(const uint32_t width,
                 const uint32_t height,
-                uint32_t mipLevels,
+                uint32_t levelCount,
                 const vk::SampleCountFlagBits numSamples,
                 const vk::Format format,
                 const vk::ImageTiling tiling,
@@ -829,7 +829,7 @@ private:
             .imageType = vk::ImageType::e2D,
             .format = format,
             .extent = {.width = width, .height = height, .depth = 1},
-            .mipLevels = mipLevels,
+            .mipLevels = levelCount,
             .arrayLayers = 1,
             .samples = numSamples,
             .tiling = tiling,
@@ -853,7 +853,7 @@ private:
 
     static void transitionImageLayout(
         const vk::raii::CommandBuffer &commandBuffer, vk::raii::Image const &image, const vk::ImageLayout oldLayout,
-        const vk::ImageLayout newLayout, const uint32_t mipLevels) {
+        const vk::ImageLayout newLayout, const uint32_t levelCount) {
         vk::ImageMemoryBarrier barrier{
             .oldLayout = oldLayout,
             .newLayout = newLayout,
@@ -861,7 +861,7 @@ private:
             .dstQueueFamilyIndex = vk::QueueFamilyIgnored,
             .image = image,
             .subresourceRange = {
-                .aspectMask = vk::ImageAspectFlagBits::eColor, .levelCount = mipLevels, .layerCount = 1
+                .aspectMask = vk::ImageAspectFlagBits::eColor, .levelCount = levelCount, .layerCount = 1
             }
         };
 
