@@ -176,9 +176,9 @@ private:
         glfwSetFramebufferSizeCallback(window, framebufferResizeCallback);
     }
 
-    static void framebufferResizeCallback(GLFWwindow *window, int width, int height) {
+    static void framebufferResizeCallback(GLFWwindow *callbackWindow, int width, int height) {
         // ReSharper disable once CppReinterpretCastFromVoidPtr
-        const auto app = reinterpret_cast<HelloTriangleApplication *>(glfwGetWindowUserPointer(window));
+        const auto app = reinterpret_cast<HelloTriangleApplication *>(glfwGetWindowUserPointer(callbackWindow));
         app->framebufferResized = true;
     }
 
@@ -328,25 +328,25 @@ private:
         surface = vk::raii::SurfaceKHR(instance, _surface);
     }
 
-    bool isDeviceSuitable(vk::raii::PhysicalDevice const &physicalDevice) {
-        // Check if the physicalDevice supports the Vulkan 1.3 API version
-        bool supportsVulkan1_3 = physicalDevice.getProperties().apiVersion >= VK_API_VERSION_1_3;
+    bool isDeviceSuitable(vk::raii::PhysicalDevice const &candidateDevice) {
+        // Check if the candidateDevice supports the Vulkan 1.3 API version
+        bool supportsVulkan1_3 = candidateDevice.getProperties().apiVersion >= VK_API_VERSION_1_3;
 
         // Check if any of the queue families support both graphics and presentation to our surface
-        auto queueFamilies = physicalDevice.getQueueFamilyProperties();
+        auto queueFamilies = candidateDevice.getQueueFamilyProperties();
         uint32_t qfpIndex = 0;
         bool supportsGraphicsAndPresent =
                 std::ranges::any_of(queueFamilies,
-                                    [&physicalDevice, &surface = this->surface, &qfpIndex](auto const &qfp) {
+                                    [&candidateDevice, &surface = this->surface, &qfpIndex](auto const &qfp) {
                                         bool const suitable =
-                                                (qfp.queueFlags & vk::QueueFlagBits::eGraphics) && physicalDevice.
+                                                (qfp.queueFlags & vk::QueueFlagBits::eGraphics) && candidateDevice.
                                                 getSurfaceSupportKHR(qfpIndex, *surface);
                                         qfpIndex++;
                                         return suitable;
                                     });
 
         // Check if all required physicalDevice extensions are available
-        auto availableDeviceExtensions = physicalDevice.enumerateDeviceExtensionProperties();
+        auto availableDeviceExtensions = candidateDevice.enumerateDeviceExtensionProperties();
         bool supportsAllRequiredExtensions =
                 std::ranges::all_of(requiredDeviceExtension,
                                     [&availableDeviceExtensions](auto const &requiredDeviceExtension) {
@@ -360,8 +360,8 @@ private:
                                                                    });
                                     });
 
-        // Check if the physicalDevice supports the required features
-        auto features = physicalDevice.getFeatures2<vk::PhysicalDeviceFeatures2,
+        // Check if the candidateDevice supports the required features
+        auto features = candidateDevice.getFeatures2<vk::PhysicalDeviceFeatures2,
             vk::PhysicalDeviceVulkan13Features,
             vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT>();
         bool supportsRequiredFeatures = features.get<vk::PhysicalDeviceFeatures2>().features.samplerAnisotropy
@@ -370,7 +370,7 @@ private:
                                         features.get<vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT>().
                                         extendedDynamicState;
 
-        // Return true if the physicalDevice meets all the criteria
+        // Return true if the candidateDevice meets all the criteria
         return supportsVulkan1_3 && supportsGraphicsAndPresent && supportsAllRequiredExtensions &&
                supportsRequiredFeatures;
     }
