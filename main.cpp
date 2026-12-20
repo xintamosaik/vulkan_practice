@@ -482,7 +482,7 @@ private:
             }
         };
 
-        vk::DescriptorSetLayoutCreateInfo layoutInfo{
+        const vk::DescriptorSetLayoutCreateInfo layoutInfo{
             .bindingCount = static_cast<uint32_t>(bindings.size()), .pBindings = bindings.data()
         };
         descriptorSetLayout = vk::raii::DescriptorSetLayout(device, layoutInfo);
@@ -580,7 +580,7 @@ private:
     }
 
     void createCommandPool() {
-        vk::CommandPoolCreateInfo poolInfo{
+        const vk::CommandPoolCreateInfo poolInfo{
             .flags = vk::CommandPoolCreateFlagBits::eResetCommandBuffer,
             .queueFamilyIndex = queueIndex
         };
@@ -716,10 +716,10 @@ private:
 
             vk::ImageBlit blit = {
                 .srcSubresource = {.aspectMask = vk::ImageAspectFlagBits::eColor, .mipLevel = i - 1, .layerCount = 1},
-                .srcOffsets = std::array<vk::Offset3D, 2>({{}, {mipWidth, mipHeight, 1}}),
+                .srcOffsets = std::array<vk::Offset3D, 2>({{}, {.x = mipWidth, .y = mipHeight, .z = 1}}),
                 .dstSubresource = {.aspectMask = vk::ImageAspectFlagBits::eColor, .mipLevel = i, .layerCount = 1},
                 .dstOffsets = std::array<vk::Offset3D, 2>({
-                    {}, {1 < mipWidth ? mipWidth / 2 : 1, 1 < mipHeight ? mipHeight / 2 : 1, 1}
+                    {}, {.x = 1 < mipWidth ? mipWidth / 2 : 1, .y = 1 < mipHeight ? mipHeight / 2 : 1, .z = 1}
                 })
             };
 
@@ -753,9 +753,9 @@ private:
     }
 
     [[nodiscard]] vk::SampleCountFlagBits getMaxUsableSampleCount() const {
-        vk::PhysicalDeviceProperties physicalDeviceProperties = physicalDevice.getProperties();
+        const vk::PhysicalDeviceProperties physicalDeviceProperties = physicalDevice.getProperties();
 
-        vk::SampleCountFlags counts = physicalDeviceProperties.limits.framebufferColorSampleCounts &
+        const vk::SampleCountFlags counts = physicalDeviceProperties.limits.framebufferColorSampleCounts &
                                       physicalDeviceProperties.limits.framebufferDepthSampleCounts;
         if (counts & vk::SampleCountFlagBits::e64) {
             return vk::SampleCountFlagBits::e64;
@@ -838,7 +838,7 @@ private:
             .initialLayout = vk::ImageLayout::eUndefined
         };
 
-        vk::raii::Image image = vk::raii::Image(device, imageInfo);
+        auto image = vk::raii::Image(device, imageInfo);
 
         const vk::MemoryRequirements memRequirements = image.getMemoryRequirements();
         const vk::MemoryAllocateInfo allocInfo{
@@ -887,17 +887,17 @@ private:
         commandBuffer.pipelineBarrier(sourceStage, destinationStage, {}, {}, {}, barrier);
     }
 
-    static void copyBufferToImage(vk::raii::CommandBuffer &commandBuffer, const vk::raii::Buffer &buffer,
-                           vk::raii::Image &image, uint32_t width, uint32_t height) {
-        vk::BufferImageCopy region{
+    static void copyBufferToImage(const vk::raii::CommandBuffer &commandBuffer, const vk::raii::Buffer &buffer,
+                           const vk::raii::Image &image, const uint32_t width, const uint32_t height) {
+        const vk::BufferImageCopy region{
             .bufferOffset = 0,
             .bufferRowLength = 0,
             .bufferImageHeight = 0,
             .imageSubresource = {
                 .aspectMask = vk::ImageAspectFlagBits::eColor, .mipLevel = 0, .baseArrayLayer = 0, .layerCount = 1
             },
-            .imageOffset = {0, 0, 0},
-            .imageExtent = {width, height, 1}
+            .imageOffset = {.x = 0, .y = 0, .z = 0},
+            .imageExtent = {.width = width, .height = height, .depth = 1}
         };
         commandBuffer.copyBufferToImage(buffer, image, vk::ImageLayout::eTransferDstOptimal, region);
     }
