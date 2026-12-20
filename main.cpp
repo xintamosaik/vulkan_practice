@@ -1021,7 +1021,7 @@ private:
 
     void createDescriptorSets() {
         std::vector<vk::DescriptorSetLayout> layouts(MAX_FRAMES_IN_FLIGHT, descriptorSetLayout);
-        vk::DescriptorSetAllocateInfo allocInfo{
+        const vk::DescriptorSetAllocateInfo allocInfo{
             .descriptorPool = descriptorPool,
             .descriptorSetCount = static_cast<uint32_t>(layouts.size()),
             .pSetLayouts = layouts.data()
@@ -1069,7 +1069,7 @@ private:
         };
         vk::raii::CommandBuffer commandBuffer = std::move(vk::raii::CommandBuffers(device, allocInfo).front());
 
-        const vk::CommandBufferBeginInfo beginInfo{.flags = vk::CommandBufferUsageFlagBits::eOneTimeSubmit};
+        constexpr vk::CommandBufferBeginInfo beginInfo{.flags = vk::CommandBufferUsageFlagBits::eOneTimeSubmit};
         commandBuffer.begin(beginInfo);
 
         return std::move(commandBuffer);
@@ -1083,7 +1083,7 @@ private:
         queue.waitIdle();
     }
 
-    void copyBuffer(const vk::raii::Buffer &srcBuffer, const vk::raii::Buffer &dstBuffer, const vk::DeviceSize size) {
+    void copyBuffer(const vk::raii::Buffer &srcBuffer, const vk::raii::Buffer &dstBuffer, const vk::DeviceSize size) const {
         vk::raii::CommandBuffer commandCopyBuffer = beginSingleTimeCommands();
         commandCopyBuffer.copyBuffer(*srcBuffer, *dstBuffer, vk::BufferCopy{.size = size});
         endSingleTimeCommands(std::move(commandCopyBuffer));
@@ -1147,8 +1147,8 @@ private:
             vk::PipelineStageFlagBits2::eEarlyFragmentTests | vk::PipelineStageFlagBits2::eLateFragmentTests,
             vk::ImageAspectFlagBits::eDepth);
 
-        vk::ClearValue clearColor = vk::ClearColorValue(0.0f, 0.0f, 0.0f, 1.0f);
-        vk::ClearValue clearDepth = vk::ClearDepthStencilValue(1.0f, 0);
+        constexpr vk::ClearValue clearColor = vk::ClearColorValue(0.0f, 0.0f, 0.0f, 1.0f);
+        constexpr vk::ClearValue clearDepth = vk::ClearDepthStencilValue(1.0f, 0);
 
         // Color attachment (multisampled) with resolve attachment
         vk::RenderingAttachmentInfo colorAttachment = {
@@ -1171,7 +1171,7 @@ private:
             .clearValue = clearDepth
         };
 
-        vk::RenderingInfo renderingInfo = {
+        const vk::RenderingInfo renderingInfo = {
             .renderArea = {.offset = {0, 0}, .extent = swapChainExtent},
             .layerCount = 1,
             .colorAttachmentCount = 1,
@@ -1206,14 +1206,14 @@ private:
     }
 
     void transition_image_layout(
-        vk::Image image,
-        vk::ImageLayout old_layout,
-        vk::ImageLayout new_layout,
-        vk::AccessFlags2 src_access_mask,
-        vk::AccessFlags2 dst_access_mask,
-        vk::PipelineStageFlags2 src_stage_mask,
-        vk::PipelineStageFlags2 dst_stage_mask,
-        vk::ImageAspectFlags image_aspect_flags) const {
+        const vk::Image image,
+        const vk::ImageLayout old_layout,
+        const vk::ImageLayout new_layout,
+        const vk::AccessFlags2 src_access_mask,
+        const vk::AccessFlags2 dst_access_mask,
+        const vk::PipelineStageFlags2 src_stage_mask,
+        const vk::PipelineStageFlags2 dst_stage_mask,
+        const vk::ImageAspectFlags image_aspect_flags) const {
         vk::ImageMemoryBarrier2 barrier = {
             .srcStageMask = src_stage_mask,
             .srcAccessMask = src_access_mask,
@@ -1232,7 +1232,7 @@ private:
                 .layerCount = 1
             }
         };
-        vk::DependencyInfo dependency_info = {
+        const vk::DependencyInfo dependency_info = {
             .dependencyFlags = {},
             .imageMemoryBarrierCount = 1,
             .pImageMemoryBarriers = &barrier
@@ -1256,8 +1256,8 @@ private:
     void updateUniformBuffer(uint32_t currentImage) const {
         static auto startTime = std::chrono::high_resolution_clock::now();
 
-        auto currentTime = std::chrono::high_resolution_clock::now();
-        float time = std::chrono::duration<float>(currentTime - startTime).count();
+        const auto currentTime = std::chrono::high_resolution_clock::now();
+        const float time = std::chrono::duration<float>(currentTime - startTime).count();
 
         UniformBufferObject ubo{};
         ubo.model = rotate(glm::mat4(1.0f), time * glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f));
@@ -1273,8 +1273,7 @@ private:
     void drawFrame() {
         // Note: inFlightFences, presentCompleteSemaphores, and commandBuffers are indexed by frameIndex,
         //       while renderFinishedSemaphores is indexed by imageIndex
-        auto fenceResult = device.waitForFences(*inFlightFences[frameIndex], vk::True, UINT64_MAX);
-        if (fenceResult != vk::Result::eSuccess) {
+        if (const auto fenceResult = device.waitForFences(*inFlightFences[frameIndex], vk::True, UINT64_MAX); fenceResult != vk::Result::eSuccess) {
             throw std::runtime_error("failed to wait for fence!");
         }
 
@@ -1288,7 +1287,7 @@ private:
             return;
         }
         // On other success codes than eSuccess and eSuboptimalKHR we just throw an exception.
-        // On any error code, aquireNextImage already threw an exception.
+        // On any error code, acquire NextImage already threw an exception.
         if (result != vk::Result::eSuccess && result != vk::Result::eSuboptimalKHR) {
             assert(result == vk::Result::eTimeout || result == vk::Result::eNotReady);
             throw std::runtime_error("failed to acquire swap chain image!");
@@ -1335,7 +1334,7 @@ private:
     }
 
     [[nodiscard]] vk::raii::ShaderModule createShaderModule(const std::vector<char> &code) const {
-        vk::ShaderModuleCreateInfo createInfo{
+        const vk::ShaderModuleCreateInfo createInfo{
             .codeSize = code.size(), .pCode = reinterpret_cast<const uint32_t *>(code.data())
         };
         vk::raii::ShaderModule shaderModule{device, createInfo};
@@ -1372,7 +1371,7 @@ private:
                    : vk::PresentModeKHR::eFifo;
     }
 
-    vk::Extent2D chooseSwapExtent(vk::SurfaceCapabilitiesKHR const &capabilities) const {
+    [[nodiscard]] vk::Extent2D chooseSwapExtent(vk::SurfaceCapabilitiesKHR const &capabilities) const {
         if (capabilities.currentExtent.width != std::numeric_limits<uint32_t>::max()) {
             return capabilities.currentExtent;
         }
@@ -1387,7 +1386,7 @@ private:
 
     [[nodiscard]] static std::vector<const char *> getRequiredInstanceExtensions() {
         uint32_t glfwExtensionCount = 0;
-        auto glfwExtensions = glfwGetRequiredInstanceExtensions(&glfwExtensionCount);
+        const auto glfwExtensions = glfwGetRequiredInstanceExtensions(&glfwExtensionCount);
 
         std::vector extensions(glfwExtensions, glfwExtensions + glfwExtensionCount);
         if (enableValidationLayers) {
@@ -1397,8 +1396,8 @@ private:
         return extensions;
     }
 
-    static VKAPI_ATTR vk::Bool32 VKAPI_CALL debugCallback(vk::DebugUtilsMessageSeverityFlagBitsEXT severity,
-                                                          vk::DebugUtilsMessageTypeFlagsEXT type,
+    static VKAPI_ATTR vk::Bool32 VKAPI_CALL debugCallback(const vk::DebugUtilsMessageSeverityFlagBitsEXT severity,
+                                                          const vk::DebugUtilsMessageTypeFlagsEXT type,
                                                           const vk::DebugUtilsMessengerCallbackDataEXT *pCallbackData,
                                                           void *) {
         if (severity == vk::DebugUtilsMessageSeverityFlagBitsEXT::eError || severity ==
