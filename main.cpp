@@ -178,7 +178,7 @@ private:
 
     static void framebufferResizeCallback(GLFWwindow *window, int width, int height) {
         // ReSharper disable once CppReinterpretCastFromVoidPtr
-        auto app = reinterpret_cast<HelloTriangleApplication *>(glfwGetWindowUserPointer(window));
+        const auto app = reinterpret_cast<HelloTriangleApplication *>(glfwGetWindowUserPointer(window));
         app->framebufferResized = true;
     }
 
@@ -222,7 +222,7 @@ private:
         swapChain = nullptr;
     }
 
-    void cleanup() {
+    static void cleanup() {
         // GLFW is torn down by glfwGuard (see glfw_guard.h), not here.
     }
 
@@ -429,17 +429,17 @@ private:
     }
 
     void createSwapChain() {
-        vk::SurfaceCapabilitiesKHR surfaceCapabilities = physicalDevice.getSurfaceCapabilitiesKHR(*surface);
+        const vk::SurfaceCapabilitiesKHR surfaceCapabilities = physicalDevice.getSurfaceCapabilitiesKHR(*surface);
         swapChainExtent = chooseSwapExtent(surfaceCapabilities);
-        uint32_t minImageCount = chooseSwapMinImageCount(surfaceCapabilities);
+        const uint32_t minImageCount = chooseSwapMinImageCount(surfaceCapabilities);
 
-        std::vector<vk::SurfaceFormatKHR> availableFormats = physicalDevice.getSurfaceFormatsKHR(*surface);
+        const std::vector<vk::SurfaceFormatKHR> availableFormats = physicalDevice.getSurfaceFormatsKHR(*surface);
         swapChainSurfaceFormat = chooseSwapSurfaceFormat(availableFormats);
 
-        std::vector<vk::PresentModeKHR> availablePresentModes = physicalDevice.getSurfacePresentModesKHR(*surface);
-        vk::PresentModeKHR presentMode = chooseSwapPresentMode(availablePresentModes);
+        const std::vector<vk::PresentModeKHR> availablePresentModes = physicalDevice.getSurfacePresentModesKHR(*surface);
+        const vk::PresentModeKHR presentMode = chooseSwapPresentMode(availablePresentModes);
 
-        vk::SwapchainCreateInfoKHR swapChainCreateInfo{
+        const vk::SwapchainCreateInfoKHR swapChainCreateInfo{
             .surface = *surface,
             .minImageCount = minImageCount,
             .imageFormat = swapChainSurfaceFormat.format,
@@ -603,7 +603,7 @@ private:
     }
 
     void createDepthResources() {
-        vk::Format depthFormat = findDepthFormat();
+        const vk::Format depthFormat = findDepthFormat();
 
         std::tie(depthImage, depthImageMemory) = createImage(swapChainExtent.width,
                                                              swapChainExtent.height,
@@ -616,8 +616,8 @@ private:
         depthImageView = createImageView(depthImage, depthFormat, vk::ImageAspectFlagBits::eDepth, 1);
     }
 
-    [[nodiscard]] vk::Format findSupportedFormat(const std::vector<vk::Format> &candidates, vk::ImageTiling tiling,
-                                   vk::FormatFeatureFlags features) const {
+    [[nodiscard]] vk::Format findSupportedFormat(const std::vector<vk::Format> &candidates, const vk::ImageTiling tiling,
+                                   const vk::FormatFeatureFlags features) const {
         for (const auto format: candidates) {
             vk::FormatProperties props = physicalDevice.getFormatProperties(format);
 
@@ -641,7 +641,7 @@ private:
     void createTextureImage() {
         int texWidth, texHeight, texChannels;
         stbi_uc *pixels = stbi_load(TEXTURE_PATH.c_str(), &texWidth, &texHeight, &texChannels, STBI_rgb_alpha);
-        vk::DeviceSize imageSize = texWidth * texHeight * 4;
+        const vk::DeviceSize imageSize = texWidth * texHeight * 4;
         mipLevels = static_cast<uint32_t>(std::floor(std::log2(std::max(texWidth, texHeight)))) + 1;
 
         if (!pixels) {
@@ -678,11 +678,11 @@ private:
         endSingleTimeCommands(std::move(commandBuffer));
     }
 
-    void generateMipmaps(vk::raii::CommandBuffer &commandBuffer,
-                         vk::raii::Image &image,
-                         vk::Format imageFormat,
-                         int32_t texWidth,
-                         int32_t texHeight,
+    void generateMipmaps(const vk::raii::CommandBuffer &commandBuffer,
+                         const vk::raii::Image &image,
+                         const vk::Format imageFormat,
+                         const int32_t texWidth,
+                         const int32_t texHeight,
                          uint32_t mipLevels) const {
         // Check if image format supports linear blitting
         vk::FormatProperties formatProperties = physicalDevice.getFormatProperties(imageFormat);
@@ -752,7 +752,7 @@ private:
                                       {}, {}, {}, barrier);
     }
 
-    vk::SampleCountFlagBits getMaxUsableSampleCount() const {
+    [[nodiscard]] vk::SampleCountFlagBits getMaxUsableSampleCount() const {
         vk::PhysicalDeviceProperties physicalDeviceProperties = physicalDevice.getProperties();
 
         vk::SampleCountFlags counts = physicalDeviceProperties.limits.framebufferColorSampleCounts &
@@ -785,8 +785,8 @@ private:
     }
 
     void createTextureSampler() {
-        vk::PhysicalDeviceProperties properties = physicalDevice.getProperties();
-        vk::SamplerCreateInfo samplerInfo{
+        const vk::PhysicalDeviceProperties properties = physicalDevice.getProperties();
+        const vk::SamplerCreateInfo samplerInfo{
             .magFilter = vk::Filter::eLinear,
             .minFilter = vk::Filter::eLinear,
             .mipmapMode = vk::SamplerMipmapMode::eLinear,
@@ -816,19 +816,19 @@ private:
         return {device, viewInfo};
     }
 
-    std::pair<vk::raii::Image, vk::raii::DeviceMemory>
-    createImage(uint32_t width,
-                uint32_t height,
+    [[nodiscard]] std::pair<vk::raii::Image, vk::raii::DeviceMemory>
+    createImage(const uint32_t width,
+                const uint32_t height,
                 uint32_t mipLevels,
-                vk::SampleCountFlagBits numSamples,
-                vk::Format format,
-                vk::ImageTiling tiling,
-                vk::ImageUsageFlags usage,
-                vk::MemoryPropertyFlags properties) const {
+                const vk::SampleCountFlagBits numSamples,
+                const vk::Format format,
+                const vk::ImageTiling tiling,
+                const vk::ImageUsageFlags usage,
+                const vk::MemoryPropertyFlags properties) const {
         vk::ImageCreateInfo imageInfo{
             .imageType = vk::ImageType::e2D,
             .format = format,
-            .extent = {width, height, 1},
+            .extent = {.width = width, .height = height, .depth = 1},
             .mipLevels = mipLevels,
             .arrayLayers = 1,
             .samples = numSamples,
@@ -840,20 +840,20 @@ private:
 
         vk::raii::Image image = vk::raii::Image(device, imageInfo);
 
-        vk::MemoryRequirements memRequirements = image.getMemoryRequirements();
-        vk::MemoryAllocateInfo allocInfo{
+        const vk::MemoryRequirements memRequirements = image.getMemoryRequirements();
+        const vk::MemoryAllocateInfo allocInfo{
             .allocationSize = memRequirements.size,
             .memoryTypeIndex = findMemoryType(memRequirements.memoryTypeBits, properties)
         };
-        vk::raii::DeviceMemory imageMemory = vk::raii::DeviceMemory(device, allocInfo);
+        auto imageMemory = vk::raii::DeviceMemory(device, allocInfo);
         image.bindMemory(imageMemory, 0);
 
         return {std::move(image), std::move(imageMemory)};
     }
 
     static void transitionImageLayout(
-        vk::raii::CommandBuffer &commandBuffer, vk::raii::Image const &image, vk::ImageLayout oldLayout,
-        vk::ImageLayout newLayout, uint32_t mipLevels) {
+        const vk::raii::CommandBuffer &commandBuffer, vk::raii::Image const &image, const vk::ImageLayout oldLayout,
+        const vk::ImageLayout newLayout, const uint32_t mipLevels) {
         vk::ImageMemoryBarrier barrier{
             .oldLayout = oldLayout,
             .newLayout = newLayout,
@@ -942,7 +942,7 @@ private:
     }
 
     void createVertexBuffer() {
-        vk::DeviceSize bufferSize = sizeof(vertices[0]) * vertices.size();
+        const vk::DeviceSize bufferSize = sizeof(vertices[0]) * vertices.size();
 
         auto [stagingBuffer, stagingBufferMemory] =
                 createBuffer(bufferSize, vk::BufferUsageFlagBits::eTransferSrc,
