@@ -177,6 +177,7 @@ private:
     }
 
     static void framebufferResizeCallback(GLFWwindow *window, int width, int height) {
+        // ReSharper disable once CppReinterpretCastFromVoidPtr
         auto app = reinterpret_cast<HelloTriangleApplication *>(glfwGetWindowUserPointer(window));
         app->framebufferResized = true;
     }
@@ -850,7 +851,7 @@ private:
         return {std::move(image), std::move(imageMemory)};
     }
 
-    void transitionImageLayout(
+    static void transitionImageLayout(
         vk::raii::CommandBuffer &commandBuffer, vk::raii::Image const &image, vk::ImageLayout oldLayout,
         vk::ImageLayout newLayout, uint32_t mipLevels) {
         vk::ImageMemoryBarrier barrier{
@@ -886,7 +887,7 @@ private:
         commandBuffer.pipelineBarrier(sourceStage, destinationStage, {}, {}, {}, barrier);
     }
 
-    void copyBufferToImage(vk::raii::CommandBuffer &commandBuffer, const vk::raii::Buffer &buffer,
+    static void copyBufferToImage(vk::raii::CommandBuffer &commandBuffer, const vk::raii::Buffer &buffer,
                            vk::raii::Image &image, uint32_t width, uint32_t height) {
         vk::BufferImageCopy region{
             .bufferOffset = 0,
@@ -1384,7 +1385,7 @@ private:
         };
     }
 
-    [[nodiscard]] std::vector<const char *> getRequiredInstanceExtensions() {
+    [[nodiscard]] static std::vector<const char *> getRequiredInstanceExtensions() {
         uint32_t glfwExtensionCount = 0;
         auto glfwExtensions = glfwGetRequiredInstanceExtensions(&glfwExtensionCount);
 
