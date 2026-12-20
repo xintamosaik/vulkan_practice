@@ -683,7 +683,7 @@ private:
                          vk::Format imageFormat,
                          int32_t texWidth,
                          int32_t texHeight,
-                         uint32_t mipLevels) {
+                         uint32_t mipLevels) const {
         // Check if image format supports linear blitting
         vk::FormatProperties formatProperties = physicalDevice.getFormatProperties(imageFormat);
         if (!(formatProperties.optimalTilingFeatures & vk::FormatFeatureFlagBits::eSampledImageFilterLinear)) {
@@ -752,7 +752,7 @@ private:
                                       {}, {}, {}, barrier);
     }
 
-    vk::SampleCountFlagBits getMaxUsableSampleCount() {
+    vk::SampleCountFlagBits getMaxUsableSampleCount() const {
         vk::PhysicalDeviceProperties physicalDeviceProperties = physicalDevice.getProperties();
 
         vk::SampleCountFlags counts = physicalDeviceProperties.limits.framebufferColorSampleCounts &
@@ -824,7 +824,7 @@ private:
                 vk::Format format,
                 vk::ImageTiling tiling,
                 vk::ImageUsageFlags usage,
-                vk::MemoryPropertyFlags properties) {
+                vk::MemoryPropertyFlags properties) const {
         vk::ImageCreateInfo imageInfo{
             .imageType = vk::ImageType::e2D,
             .format = format,
@@ -959,22 +959,22 @@ private:
         copyBuffer(stagingBuffer, vertexBuffer, bufferSize);
     }
 
-    std::pair<vk::raii::Buffer, vk::raii::DeviceMemory> createBuffer(vk::DeviceSize size, vk::BufferUsageFlags usage,
-                                                                     vk::MemoryPropertyFlags properties) {
-        vk::BufferCreateInfo bufferInfo{.size = size, .usage = usage, .sharingMode = vk::SharingMode::eExclusive};
-        vk::raii::Buffer buffer = vk::raii::Buffer(device, bufferInfo);
-        vk::MemoryRequirements memRequirements = buffer.getMemoryRequirements();
-        vk::MemoryAllocateInfo allocInfo{
+    [[nodiscard]] std::pair<vk::raii::Buffer, vk::raii::DeviceMemory> createBuffer(const vk::DeviceSize size, const vk::BufferUsageFlags usage,
+                                                                     const vk::MemoryPropertyFlags properties) const {
+        const vk::BufferCreateInfo bufferInfo{.size = size, .usage = usage, .sharingMode = vk::SharingMode::eExclusive};
+        auto buffer = vk::raii::Buffer(device, bufferInfo);
+        const vk::MemoryRequirements memRequirements = buffer.getMemoryRequirements();
+        const vk::MemoryAllocateInfo allocInfo{
             .allocationSize = memRequirements.size,
             .memoryTypeIndex = findMemoryType(memRequirements.memoryTypeBits, properties)
         };
-        vk::raii::DeviceMemory bufferMemory = vk::raii::DeviceMemory(device, allocInfo);
+        auto bufferMemory = vk::raii::DeviceMemory(device, allocInfo);
         buffer.bindMemory(*bufferMemory, 0);
         return {std::move(buffer), std::move(bufferMemory)};
     }
 
     void createIndexBuffer() {
-        vk::DeviceSize bufferSize = sizeof(indices[0]) * indices.size();
+        const vk::DeviceSize bufferSize = sizeof(indices[0]) * indices.size();
 
         auto [stagingBuffer, stagingBufferMemory] =
                 createBuffer(bufferSize, vk::BufferUsageFlagBits::eTransferSrc,
@@ -993,7 +993,7 @@ private:
 
     void createUniformBuffers() {
         for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
-            vk::DeviceSize bufferSize = sizeof(UniformBufferObject);
+            constexpr vk::DeviceSize bufferSize = sizeof(UniformBufferObject);
             auto [buffer, bufferMem] = createBuffer(
                 bufferSize, vk::BufferUsageFlagBits::eUniformBuffer,
                 vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
@@ -1010,7 +1010,7 @@ private:
                 {.type = vk::DescriptorType::eCombinedImageSampler, .descriptorCount = MAX_FRAMES_IN_FLIGHT}
             }
         };
-        vk::DescriptorPoolCreateInfo poolInfo{
+        const vk::DescriptorPoolCreateInfo poolInfo{
             .flags = vk::DescriptorPoolCreateFlagBits::eFreeDescriptorSet,
             .maxSets = MAX_FRAMES_IN_FLIGHT,
             .poolSizeCount = static_cast<uint32_t>(poolSize.size()),
@@ -1063,34 +1063,34 @@ private:
         }
     }
 
-    vk::raii::CommandBuffer beginSingleTimeCommands() {
-        vk::CommandBufferAllocateInfo allocInfo{
+    [[nodiscard]] vk::raii::CommandBuffer beginSingleTimeCommands() const {
+        const vk::CommandBufferAllocateInfo allocInfo{
             .commandPool = commandPool, .level = vk::CommandBufferLevel::ePrimary, .commandBufferCount = 1
         };
         vk::raii::CommandBuffer commandBuffer = std::move(vk::raii::CommandBuffers(device, allocInfo).front());
 
-        vk::CommandBufferBeginInfo beginInfo{.flags = vk::CommandBufferUsageFlagBits::eOneTimeSubmit};
+        const vk::CommandBufferBeginInfo beginInfo{.flags = vk::CommandBufferUsageFlagBits::eOneTimeSubmit};
         commandBuffer.begin(beginInfo);
 
         return std::move(commandBuffer);
     }
 
-    void endSingleTimeCommands(vk::raii::CommandBuffer &&commandBuffer) {
+    void endSingleTimeCommands(vk::raii::CommandBuffer &&commandBuffer) const {
         commandBuffer.end();
 
-        vk::SubmitInfo submitInfo{.commandBufferCount = 1, .pCommandBuffers = &*commandBuffer};
+        const vk::SubmitInfo submitInfo{.commandBufferCount = 1, .pCommandBuffers = &*commandBuffer};
         queue.submit(submitInfo, nullptr);
         queue.waitIdle();
     }
 
-    void copyBuffer(vk::raii::Buffer &srcBuffer, vk::raii::Buffer &dstBuffer, vk::DeviceSize size) {
+    void copyBuffer(const vk::raii::Buffer &srcBuffer, const vk::raii::Buffer &dstBuffer, const vk::DeviceSize size) {
         vk::raii::CommandBuffer commandCopyBuffer = beginSingleTimeCommands();
         commandCopyBuffer.copyBuffer(*srcBuffer, *dstBuffer, vk::BufferCopy{.size = size});
         endSingleTimeCommands(std::move(commandCopyBuffer));
     }
 
-    uint32_t findMemoryType(uint32_t typeFilter, vk::MemoryPropertyFlags properties) {
-        vk::PhysicalDeviceMemoryProperties memProperties = physicalDevice.getMemoryProperties();
+    [[nodiscard]] uint32_t findMemoryType(const uint32_t typeFilter, vk::MemoryPropertyFlags properties) const {
+        const vk::PhysicalDeviceMemoryProperties memProperties = physicalDevice.getMemoryProperties();
 
         for (uint32_t i = 0; i < memProperties.memoryTypeCount; i++) {
             if ((typeFilter & (1 << i)) && (memProperties.memoryTypes[i].propertyFlags & properties) == properties) {
@@ -1103,15 +1103,15 @@ private:
 
     void createCommandBuffers() {
         commandBuffers.clear();
-        vk::CommandBufferAllocateInfo allocInfo{
+        const vk::CommandBufferAllocateInfo allocInfo{
             .commandPool = commandPool, .level = vk::CommandBufferLevel::ePrimary,
             .commandBufferCount = MAX_FRAMES_IN_FLIGHT
         };
         commandBuffers = vk::raii::CommandBuffers(device, allocInfo);
     }
 
-    void recordCommandBuffer(uint32_t imageIndex) {
-        auto &commandBuffer = commandBuffers[frameIndex];
+    void recordCommandBuffer(const uint32_t imageIndex) {
+        const auto &commandBuffer = commandBuffers[frameIndex];
         commandBuffer.begin({});
 
         // Before starting rendering, transition the swapchain image to vk::ImageLayout::eColorAttachmentOptimal
@@ -1213,7 +1213,7 @@ private:
         vk::AccessFlags2 dst_access_mask,
         vk::PipelineStageFlags2 src_stage_mask,
         vk::PipelineStageFlags2 dst_stage_mask,
-        vk::ImageAspectFlags image_aspect_flags) {
+        vk::ImageAspectFlags image_aspect_flags) const {
         vk::ImageMemoryBarrier2 barrier = {
             .srcStageMask = src_stage_mask,
             .srcAccessMask = src_access_mask,
@@ -1372,7 +1372,7 @@ private:
                    : vk::PresentModeKHR::eFifo;
     }
 
-    vk::Extent2D chooseSwapExtent(vk::SurfaceCapabilitiesKHR const &capabilities) {
+    vk::Extent2D chooseSwapExtent(vk::SurfaceCapabilitiesKHR const &capabilities) const {
         if (capabilities.currentExtent.width != std::numeric_limits<uint32_t>::max()) {
             return capabilities.currentExtent;
         }
