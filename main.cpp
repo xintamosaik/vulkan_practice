@@ -303,7 +303,7 @@ private:
     }
 
     void setupDebugMessenger() {
-        if (!enableValidationLayers)
+        if constexpr (!enableValidationLayers)
             return;
 
         vk::DebugUtilsMessageSeverityFlagsEXT severityFlags(vk::DebugUtilsMessageSeverityFlagBitsEXT::eWarning |
@@ -360,13 +360,13 @@ private:
                                     });
 
         // Check if the physicalDevice supports the required features
-        auto features = physicalDevice.template getFeatures2<vk::PhysicalDeviceFeatures2,
+        auto features = physicalDevice.getFeatures2<vk::PhysicalDeviceFeatures2,
             vk::PhysicalDeviceVulkan13Features,
             vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT>();
-        bool supportsRequiredFeatures = features.template get<vk::PhysicalDeviceFeatures2>().features.samplerAnisotropy
+        bool supportsRequiredFeatures = features.get<vk::PhysicalDeviceFeatures2>().features.samplerAnisotropy
                                         &&
-                                        features.template get<vk::PhysicalDeviceVulkan13Features>().dynamicRendering &&
-                                        features.template get<vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT>().
+                                        features.get<vk::PhysicalDeviceVulkan13Features>().dynamicRendering &&
+                                        features.get<vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT>().
                                         extendedDynamicState;
 
         // Return true if the physicalDevice meets all the criteria
@@ -615,7 +615,7 @@ private:
         depthImageView = createImageView(depthImage, depthFormat, vk::ImageAspectFlagBits::eDepth, 1);
     }
 
-    vk::Format findSupportedFormat(const std::vector<vk::Format> &candidates, vk::ImageTiling tiling,
+    [[nodiscard]] vk::Format findSupportedFormat(const std::vector<vk::Format> &candidates, vk::ImageTiling tiling,
                                    vk::FormatFeatureFlags features) const {
         for (const auto format: candidates) {
             vk::FormatProperties props = physicalDevice.getFormatProperties(format);
@@ -801,8 +801,8 @@ private:
         textureSampler = vk::raii::Sampler(device, samplerInfo);
     }
 
-    vk::raii::ImageView createImageView(vk::Image const &image, vk::Format format, vk::ImageAspectFlags aspectFlags,
-                                        uint32_t mipLevels) const {
+    [[nodiscard]] vk::raii::ImageView createImageView(vk::Image const &image, vk::Format format,
+                                                      vk::ImageAspectFlags aspectFlags, uint32_t mipLevels) const {
         vk::ImageViewCreateInfo viewInfo{
             .image = image,
             .viewType = vk::ImageViewType::e2D,
@@ -812,7 +812,7 @@ private:
                 .layerCount = 1
             }
         };
-        return vk::raii::ImageView(device, viewInfo);
+        return {device, viewInfo};
     }
 
     std::pair<vk::raii::Image, vk::raii::DeviceMemory>
