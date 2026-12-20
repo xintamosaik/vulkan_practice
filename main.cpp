@@ -51,6 +51,7 @@ constexpr bool enableValidationLayers = false;
 constexpr bool enableValidationLayers = true;
 #endif
 
+namespace {
 struct Vertex {
     glm::vec3 pos;
     glm::vec3 color;
@@ -77,6 +78,7 @@ struct Vertex {
         return pos == other.pos && color == other.color && texCoord == other.texCoord;
     }
 };
+} // namespace
 
 template<>
 struct std::hash<Vertex> {
@@ -86,6 +88,7 @@ struct std::hash<Vertex> {
     }
 };
 
+namespace {
 struct UniformBufferObject {
     alignas(16) glm::mat4 model;
     alignas(16) glm::mat4 view;
@@ -1423,6 +1426,7 @@ private:
         return buffer;
     }
 };
+} // namespace
 
 int main() {
     try {
