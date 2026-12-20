@@ -445,7 +445,7 @@ private:
     }
 
     void createGraphicsPipeline() {
-        vk::raii::ShaderModule shaderModule = createShaderModule(readFile("shaders/slang.spv"));
+        vk::raii::ShaderModule shaderModule = createShaderModule(readFile(SHADER_FILE_PATH));
 
         vk::PipelineShaderStageCreateInfo vertShaderStageInfo{
             .stage = vk::ShaderStageFlagBits::eVertex, .module = shaderModule, .pName = "vertMain"
