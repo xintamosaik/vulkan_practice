@@ -27,6 +27,7 @@ add_custom_target(VulkanPracticeShaders DEPENDS "${SLANG_SPIRV}")
 
 add_executable(VulkanPractice main.cpp)
 add_dependencies(VulkanPractice VulkanPracticeShaders)
+target_include_directories(VulkanPractice PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_definitions(VulkanPractice PRIVATE
     VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
     "SHADER_FILE_PATH=\"${SLANG_SPIRV}\"")
