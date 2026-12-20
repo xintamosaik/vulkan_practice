@@ -5,7 +5,7 @@ find_package(Vulkan REQUIRED)
 find_package(glfw3 3.3 REQUIRED)
 find_program(SLANGC_EXECUTABLE NAMES slangc HINTS "$ENV{VULKAN_SDK}/bin" REQUIRED)
 
-set(SLANG_SHADER "${CMAKE_CURRENT_SOURCE_DIR}/09_shader_base.slang")
+set(SLANG_SHADER "${CMAKE_CURRENT_SOURCE_DIR}/shader.slang")
 set(SLANG_SPIRV "${CMAKE_CURRENT_BINARY_DIR}/shaders/slang.spv")
 
 add_custom_command(
