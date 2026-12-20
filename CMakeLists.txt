@@ -3,6 +3,20 @@ project(VulkanPractice LANGUAGES CXX)
 
 find_package(Vulkan REQUIRED)
 find_package(glfw3 3.3 REQUIRED)
+find_package(tinyobjloader CONFIG QUIET)
+
+if(NOT TARGET tinyobjloader::tinyobjloader)
+    include(FetchContent)
+    FetchContent_Declare(
+        tinyobjloader
+        GIT_REPOSITORY https://github.com/tinyobjloader/tinyobjloader.git
+        GIT_TAG v2.0.0rc13
+        GIT_SHALLOW TRUE
+    )
+    FetchContent_MakeAvailable(tinyobjloader)
+    add_library(tinyobjloader::tinyobjloader ALIAS tinyobjloader)
+endif()
+
 find_program(SLANGC_EXECUTABLE NAMES slangc HINTS "$ENV{VULKAN_SDK}/bin" REQUIRED)
 
 set(SLANG_SHADER "${CMAKE_CURRENT_SOURCE_DIR}/shader.slang")
@@ -31,6 +45,7 @@ target_include_directories(VulkanPractice PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_definitions(VulkanPractice PRIVATE
     VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
     "SHADER_FILE_PATH=\"${SLANG_SPIRV}\""
-    "TEXTURE_FILE_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/textures/texture.jpg\"")
+    "MODEL_FILE_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/models/viking_room.obj\""
+    "TEXTURE_FILE_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/textures/viking_room.png\"")
 target_compile_features(VulkanPractice PRIVATE cxx_std_20)
-target_link_libraries(VulkanPractice PRIVATE Vulkan::Vulkan glfw)
+target_link_libraries(VulkanPractice PRIVATE Vulkan::Vulkan glfw tinyobjloader::tinyobjloader)

@@ -32,13 +32,12 @@ import vulkan_hpp;
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
 
-#define TINYOBJLOADER_IMPLEMENTATION
 #include <tiny_obj_loader.h>
 
 constexpr uint32_t WIDTH = 800;
 constexpr uint32_t HEIGHT = 600;
-const std::string MODEL_PATH = "models/viking_room.obj";
-const std::string TEXTURE_PATH = "textures/viking_room.png";
+const std::string MODEL_PATH = MODEL_FILE_PATH;
+const std::string TEXTURE_PATH = TEXTURE_FILE_PATH;
 constexpr int MAX_FRAMES_IN_FLIGHT = 2;
 
 const std::vector<char const *> validationLayers = {
@@ -609,11 +608,10 @@ private:
     void createTextureImage() {
         int texWidth, texHeight, texChannels;
         stbi_uc *pixels = stbi_load(TEXTURE_PATH.c_str(), &texWidth, &texHeight, &texChannels, STBI_rgb_alpha);
-        vk::DeviceSize imageSize = texWidth * texHeight * 4;
-
         if (!pixels) {
             throw std::runtime_error("failed to load texture image!");
         }
+        vk::DeviceSize imageSize = texWidth * texHeight * 4;
 
         auto [stagingBuffer, stagingBufferMemory] =
                 createBuffer(imageSize, vk::BufferUsageFlagBits::eTransferSrc,
