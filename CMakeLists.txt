@@ -30,6 +30,7 @@ add_dependencies(VulkanPractice VulkanPracticeShaders)
 target_include_directories(VulkanPractice PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_definitions(VulkanPractice PRIVATE
     VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
-    "SHADER_FILE_PATH=\"${SLANG_SPIRV}\"")
+    "SHADER_FILE_PATH=\"${SLANG_SPIRV}\""
+    "TEXTURE_FILE_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/textures/texture.jpg\"")
 target_compile_features(VulkanPractice PRIVATE cxx_std_20)
 target_link_libraries(VulkanPractice PRIVATE Vulkan::Vulkan glfw)
