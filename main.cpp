@@ -37,8 +37,8 @@ import vulkan_hpp;
 
 constexpr uint32_t WIDTH = 800;
 constexpr uint32_t HEIGHT = 600;
-const std::string MODEL_PATH = MODEL_FILE_PATH;
-const std::string TEXTURE_PATH = TEXTURE_FILE_PATH;
+const std::string MODEL_PATH = "models/viking_room.obj";
+const std::string TEXTURE_PATH = "textures/viking_room.png";
 constexpr int MAX_FRAMES_IN_FLIGHT = 2;
 
 const std::vector<char const *> validationLayers = {
@@ -111,6 +111,7 @@ private:
     vk::raii::DebugUtilsMessengerEXT debugMessenger = nullptr;
     vk::raii::SurfaceKHR surface = nullptr;
     vk::raii::PhysicalDevice physicalDevice = nullptr;
+    vk::SampleCountFlagBits msaaSamples = vk::SampleCountFlagBits::e1;
     vk::raii::Device device = nullptr;
     uint32_t queueIndex = ~0;
     vk::raii::Queue queue = nullptr;
@@ -123,6 +124,10 @@ private:
     vk::raii::DescriptorSetLayout descriptorSetLayout = nullptr;
     vk::raii::PipelineLayout pipelineLayout = nullptr;
     vk::raii::Pipeline graphicsPipeline = nullptr;
+
+    vk::raii::Image colorImage = nullptr;
+    vk::raii::DeviceMemory colorImageMemory = nullptr;
+    vk::raii::ImageView colorImageView = nullptr;
 
     vk::raii::Image depthImage = nullptr;
     vk::raii::DeviceMemory depthImageMemory = nullptr;
@@ -187,6 +192,7 @@ private:
         createDescriptorSetLayout();
         createGraphicsPipeline();
         createCommandPool();
+        createColorResources();
         createDepthResources();
         createTextureImage();
         createTextureImageView();
@@ -234,6 +240,7 @@ private:
         cleanupSwapChain();
         createSwapChain();
         createImageViews();
+        createColorResources();
         createDepthResources();
     }
 
@@ -376,6 +383,7 @@ private:
             throw std::runtime_error("failed to find a suitable GPU!");
         }
         physicalDevice = *devIter;
+        msaaSamples = getMaxUsableSampleCount();
     }
 
     void createLogicalDevice() {
@@ -512,7 +520,7 @@ private:
         };
 
         vk::PipelineMultisampleStateCreateInfo multisampling{
-            .rasterizationSamples = vk::SampleCountFlagBits::e1, .sampleShadingEnable = vk::False
+            .rasterizationSamples = msaaSamples, .sampleShadingEnable = vk::False
         };
 
         vk::PipelineDepthStencilStateCreateInfo depthStencil{
@@ -578,12 +586,28 @@ private:
         commandPool = vk::raii::CommandPool(device, poolInfo);
     }
 
+    void createColorResources() {
+        vk::Format colorFormat = swapChainSurfaceFormat.format;
+
+        std::tie(colorImage, colorImageMemory) = createImage(swapChainExtent.width,
+                                                             swapChainExtent.height,
+                                                             1,
+                                                             msaaSamples,
+                                                             colorFormat,
+                                                             vk::ImageTiling::eOptimal,
+                                                             vk::ImageUsageFlagBits::eTransientAttachment |
+                                                             vk::ImageUsageFlagBits::eColorAttachment,
+                                                             vk::MemoryPropertyFlagBits::eDeviceLocal);
+        colorImageView = createImageView(colorImage, colorFormat, vk::ImageAspectFlagBits::eColor, 1);
+    }
+
     void createDepthResources() {
         vk::Format depthFormat = findDepthFormat();
 
         std::tie(depthImage, depthImageMemory) = createImage(swapChainExtent.width,
                                                              swapChainExtent.height,
                                                              1,
+                                                             msaaSamples,
                                                              depthFormat,
                                                              vk::ImageTiling::eOptimal,
                                                              vk::ImageUsageFlagBits::eDepthStencilAttachment,
@@ -595,8 +619,11 @@ private:
                                    vk::FormatFeatureFlags features) const {
         for (const auto format: candidates) {
             vk::FormatProperties props = physicalDevice.getFormatProperties(format);
-            if (((tiling == vk::ImageTiling::eLinear) && ((props.linearTilingFeatures & features) == features)) ||
-                ((tiling == vk::ImageTiling::eOptimal) && ((props.optimalTilingFeatures & features) == features))) {
+
+            if (tiling == vk::ImageTiling::eLinear && (props.linearTilingFeatures & features) == features) {
+                return format;
+            }
+            if (tiling == vk::ImageTiling::eOptimal && (props.optimalTilingFeatures & features) == features) {
                 return format;
             }
         }
@@ -634,6 +661,7 @@ private:
                 createImage(texWidth,
                             texHeight,
                             mipLevels,
+                            vk::SampleCountFlagBits::e1,
                             vk::Format::eR8G8B8A8Srgb,
                             vk::ImageTiling::eOptimal,
                             vk::ImageUsageFlagBits::eTransferSrc | vk::ImageUsageFlagBits::eTransferDst |
@@ -723,6 +751,33 @@ private:
                                       {}, {}, {}, barrier);
     }
 
+    vk::SampleCountFlagBits getMaxUsableSampleCount() {
+        vk::PhysicalDeviceProperties physicalDeviceProperties = physicalDevice.getProperties();
+
+        vk::SampleCountFlags counts = physicalDeviceProperties.limits.framebufferColorSampleCounts &
+                                      physicalDeviceProperties.limits.framebufferDepthSampleCounts;
+        if (counts & vk::SampleCountFlagBits::e64) {
+            return vk::SampleCountFlagBits::e64;
+        }
+        if (counts & vk::SampleCountFlagBits::e32) {
+            return vk::SampleCountFlagBits::e32;
+        }
+        if (counts & vk::SampleCountFlagBits::e16) {
+            return vk::SampleCountFlagBits::e16;
+        }
+        if (counts & vk::SampleCountFlagBits::e8) {
+            return vk::SampleCountFlagBits::e8;
+        }
+        if (counts & vk::SampleCountFlagBits::e4) {
+            return vk::SampleCountFlagBits::e4;
+        }
+        if (counts & vk::SampleCountFlagBits::e2) {
+            return vk::SampleCountFlagBits::e2;
+        }
+
+        return vk::SampleCountFlagBits::e1;
+    }
+
     void createTextureImageView() {
         textureImageView = createImageView(*textureImage, vk::Format::eR8G8B8A8Srgb, vk::ImageAspectFlagBits::eColor,
                                            mipLevels);
@@ -741,9 +796,7 @@ private:
             .anisotropyEnable = vk::True,
             .maxAnisotropy = properties.limits.maxSamplerAnisotropy,
             .compareEnable = vk::False,
-            .compareOp = vk::CompareOp::eAlways,
-            .minLod = 0.0f,
-            .maxLod = vk::LodClampNone
+            .compareOp = vk::CompareOp::eAlways
         };
         textureSampler = vk::raii::Sampler(device, samplerInfo);
     }
@@ -766,6 +819,7 @@ private:
     createImage(uint32_t width,
                 uint32_t height,
                 uint32_t mipLevels,
+                vk::SampleCountFlagBits numSamples,
                 vk::Format format,
                 vk::ImageTiling tiling,
                 vk::ImageUsageFlags usage,
@@ -776,7 +830,7 @@ private:
             .extent = {width, height, 1},
             .mipLevels = mipLevels,
             .arrayLayers = 1,
-            .samples = vk::SampleCountFlagBits::e1,
+            .samples = numSamples,
             .tiling = tiling,
             .usage = usage,
             .sharingMode = vk::SharingMode::eExclusive,
@@ -1070,7 +1124,18 @@ private:
             vk::PipelineStageFlagBits2::eColorAttachmentOutput, // dstStage
             vk::ImageAspectFlagBits::eColor);
 
-        // Transition depth image to depth attachment optimal layout
+        // Transition the multisampled color image to vk::ImageLayout::eColorAttachmentOptimal
+        transition_image_layout(
+            *colorImage,
+            vk::ImageLayout::eUndefined,
+            vk::ImageLayout::eColorAttachmentOptimal,
+            vk::AccessFlagBits2::eColorAttachmentWrite,
+            vk::AccessFlagBits2::eColorAttachmentWrite,
+            vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+            vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+            vk::ImageAspectFlagBits::eColor);
+
+        // Transition the depth image to vk::ImageLayout::eDepthAttachmentOptimal
         transition_image_layout(
             *depthImage,
             vk::ImageLayout::eUndefined,
@@ -1084,17 +1149,22 @@ private:
         vk::ClearValue clearColor = vk::ClearColorValue(0.0f, 0.0f, 0.0f, 1.0f);
         vk::ClearValue clearDepth = vk::ClearDepthStencilValue(1.0f, 0);
 
-        vk::RenderingAttachmentInfo colorAttachmentInfo = {
-            .imageView = swapChainImageViews[imageIndex],
+        // Color attachment (multisampled) with resolve attachment
+        vk::RenderingAttachmentInfo colorAttachment = {
+            .imageView = colorImageView,
             .imageLayout = vk::ImageLayout::eColorAttachmentOptimal,
+            .resolveMode = vk::ResolveModeFlagBits::eAverage,
+            .resolveImageView = swapChainImageViews[imageIndex],
+            .resolveImageLayout = vk::ImageLayout::eColorAttachmentOptimal,
             .loadOp = vk::AttachmentLoadOp::eClear,
             .storeOp = vk::AttachmentStoreOp::eStore,
             .clearValue = clearColor
         };
 
-        vk::RenderingAttachmentInfo depthAttachmentInfo = {
+        // Depth attachment
+        vk::RenderingAttachmentInfo depthAttachment = {
             .imageView = depthImageView,
-            .imageLayout = vk::ImageLayout::eDepthStencilAttachmentOptimal,
+            .imageLayout = vk::ImageLayout::eDepthAttachmentOptimal,
             .loadOp = vk::AttachmentLoadOp::eClear,
             .storeOp = vk::AttachmentStoreOp::eDontCare,
             .clearValue = clearDepth
@@ -1104,10 +1174,9 @@ private:
             .renderArea = {.offset = {0, 0}, .extent = swapChainExtent},
             .layerCount = 1,
             .colorAttachmentCount = 1,
-            .pColorAttachments = &colorAttachmentInfo,
-            .pDepthAttachment = &depthAttachmentInfo
+            .pColorAttachments = &colorAttachment,
+            .pDepthAttachment = &depthAttachment
         };
-
         commandBuffer.beginRendering(renderingInfo);
         commandBuffer.bindPipeline(vk::PipelineBindPoint::eGraphics, *graphicsPipeline);
         // Negative height flips Y for Vulkan; see Uniform buffers.
@@ -1342,6 +1411,7 @@ private:
 
     static std::vector<char> readFile(const std::string &filename) {
         std::ifstream file(filename, std::ios::ate | std::ios::binary);
+
         if (!file.is_open()) {
             throw std::runtime_error("failed to open file!");
         }
@@ -1349,6 +1419,7 @@ private:
         file.seekg(0, std::ios::beg);
         file.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
         file.close();
+
         return buffer;
     }
 };
