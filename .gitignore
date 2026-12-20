@@ -3,3 +3,5 @@
 .idea
 /cmake-build-debug/
 /shaders/
+/models/
+/textures/
