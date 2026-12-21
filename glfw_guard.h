@@ -1,10 +1,20 @@
 #pragma once
 
-// Include this after the chapter's own GLFW include, so that GLFW_INCLUDE_VULKAN
-// is already defined when GLFW is first included.
+// This header includes GLFW itself. Define GLFW_INCLUDE_VULKAN before including
+// this header (or include GLFW first with that macro defined) if Vulkan
+// declarations from GLFW are needed.
 #include <GLFW/glfw3.h>
 
+#include <cstdio>
 #include <stdexcept>
+
+namespace
+{
+    void glfwErrorCallback(int errorCode, const char* description)
+    {
+        std::fprintf(stderr, "GLFW error %d: %s\n", errorCode, description);
+    }
+}
 
 // Owns the GLFW lifetime: it initialises GLFW in the constructor and terminates
 // it in the destructor.
@@ -22,6 +32,7 @@ struct GlfwGuard
 {
     GlfwGuard()
     {
+        glfwSetErrorCallback(glfwErrorCallback);
         if (!glfwInit())
         {
             throw std::runtime_error("failed to initialize GLFW!");
