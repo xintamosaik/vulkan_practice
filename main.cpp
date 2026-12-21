@@ -2,6 +2,7 @@
 #include <array>
 #include <assert.h>
 #include <chrono>
+#include <cstddef>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
@@ -713,23 +714,38 @@ namespace {
 
         void createTextureImage() {
             int texWidth, texHeight, texChannels;
-            stbi_uc *pixels = stbi_load(TEXTURE_PATH.c_str(), &texWidth, &texHeight, &texChannels, STBI_rgb_alpha);
-            const vk::DeviceSize imageSize = texWidth * texHeight * 4;
-            mipLevels = static_cast<uint32_t>(std::floor(std::log2(std::max(texWidth, texHeight)))) + 1;
+            std::unique_ptr<stbi_uc, decltype(&stbi_image_free)> pixels(
+                stbi_load(TEXTURE_PATH.c_str(), &texWidth, &texHeight, &texChannels, STBI_rgb_alpha), stbi_image_free);
 
             if (!pixels) {
                 throw std::runtime_error("failed to load texture image!");
             }
+            if (texWidth <= 0 || texHeight <= 0) {
+                throw std::runtime_error("texture image has invalid dimensions!");
+            }
+
+            const auto width = static_cast<std::size_t>(texWidth);
+            const auto height = static_cast<std::size_t>(texHeight);
+            constexpr std::size_t bytesPerPixel = 4;
+            if (width > std::numeric_limits<std::size_t>::max() / height / bytesPerPixel) {
+                throw std::length_error("texture image is too large!");
+            }
+            const std::size_t imageSize = width * height * bytesPerPixel;
+            if constexpr (sizeof(std::size_t) > sizeof(vk::DeviceSize)) {
+                if (imageSize > static_cast<std::size_t>(std::numeric_limits<vk::DeviceSize>::max())) {
+                    throw std::length_error("texture image is too large!");
+                }
+            }
+            const auto imageBufferSize = static_cast<vk::DeviceSize>(imageSize);
+            mipLevels = static_cast<uint32_t>(std::floor(std::log2(std::max(texWidth, texHeight)))) + 1;
 
             auto [stagingBuffer, stagingBufferMemory] =
-                    createBuffer(imageSize, vk::BufferUsageFlagBits::eTransferSrc,
+                    createBuffer(imageBufferSize, vk::BufferUsageFlagBits::eTransferSrc,
                                  vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
 
-            void *data = stagingBufferMemory.mapMemory(0, imageSize);
-            memcpy(data, pixels, imageSize);
+            void *data = stagingBufferMemory.mapMemory(0, imageBufferSize);
+            memcpy(data, pixels.get(), imageSize);
             stagingBufferMemory.unmapMemory();
-
-            stbi_image_free(pixels);
 
             std::tie(textureImage, textureImageMemory) =
                     createImage(texWidth,
