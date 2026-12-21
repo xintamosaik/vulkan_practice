@@ -1075,7 +1075,7 @@ namespace {
                                  vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
 
             void *data = stagingBufferMemory.mapMemory(0, bufferSize);
-            memcpy(data, indices.data(), (size_t) bufferSize);
+            memcpy(data, indices.data(), bufferSize);
             stagingBufferMemory.unmapMemory();
 
             std::tie(indexBuffer, indexBufferMemory) =
