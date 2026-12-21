@@ -1,7 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
-project(VulkanPractice LANGUAGES CXX)
-
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+project(VulkanPractice LANGUAGES CXX)
 
 find_package(Vulkan REQUIRED)
 find_package(glfw3 3.3 REQUIRED)
