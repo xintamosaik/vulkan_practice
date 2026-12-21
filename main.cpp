@@ -1387,7 +1387,7 @@ namespace {
                 return;
             }
             // On other success codes than eSuccess and eSuboptimalKHR we just throw an exception.
-            // On any error code, acquire NextImage already threw an exception.
+            // On any error code, acquireNextImage already threw an exception.
             if (result != vk::Result::eSuccess && result != vk::Result::eSuboptimalKHR) {
                 assert(result == vk::Result::eTimeout || result == vk::Result::eNotReady);
                 throw std::runtime_error("failed to acquire swap chain image!");
