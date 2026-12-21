@@ -109,7 +109,6 @@ namespace {
             initWindow();
             initVulkan();
             mainLoop();
-            cleanup();
         }
 
     private:
@@ -231,10 +230,6 @@ namespace {
         void cleanupSwapChain() {
             swapChainImageViews.clear();
             swapChain = nullptr;
-        }
-
-        static void cleanup() {
-            // Resource cleanup is automatic when the application leaves scope; GLFW is torn down by glfwGuard.
         }
 
         void recreateSwapChain() {
