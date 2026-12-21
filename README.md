@@ -34,3 +34,25 @@ VK_ADD_LAYER_PATH="$VULKAN_SDK/share/vulkan/explicit_layer.d"
 
 `$VULKAN_SDK` needs to be the actual path. If using another build directory,
 point `clangd` to that directory's `compile_commands.json` instead.
+
+# C++ resource lifetimes
+
+`HelloTriangleApplication` owns the GLFW and Vulkan resources as members. C++
+constructs members in the order they are declared and destroys them in reverse
+order. `GlfwGuard` is declared first, so `glfwTerminate()` runs only after the
+Vulkan RAII members have been destroyed. This keeps the window-system connection
+alive while the Vulkan surface and swapchain are being released.
+
+Most Vulkan handles use `vk::raii` wrappers, which release their handles when
+their owning member is destroyed. The `cleanup()` function called at the end of
+`run()` is intentionally empty; normal shutdown happens automatically when the
+application object leaves scope. If initialization throws after some resources
+have been created, C++ exception unwinding still destroys the fully constructed
+application's members in reverse declaration order. If construction of the
+application itself fails, C++ destroys only the members that were successfully
+constructed.
+
+This automatic cleanup applies to normal scope exit and C++ exception unwinding,
+not abrupt process termination such as `abort()` or a segmentation fault.
+Swapchain recreation is a deliberate early-teardown case: `cleanupSwapChain()`
+releases the swapchain views and swapchain before replacements are created.

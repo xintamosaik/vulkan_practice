@@ -232,7 +232,7 @@ namespace {
         }
 
         static void cleanup() {
-            // GLFW is torn down by glfwGuard (see glfw_guard.h), not here.
+            // Resource cleanup is automatic when the application leaves scope; GLFW is torn down by glfwGuard.
         }
 
         void recreateSwapChain() {
