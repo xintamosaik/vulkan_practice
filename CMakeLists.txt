@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 4.5)
 project(VulkanPractice LANGUAGES CXX)
 
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 find_package(Vulkan REQUIRED)
 find_package(glfw3 3.3 REQUIRED)
 find_package(tinyobjloader CONFIG QUIET)
