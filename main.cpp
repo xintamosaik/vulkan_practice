@@ -1,6 +1,6 @@
 #include <algorithm>
 #include <array>
-#include <assert.h>
+#include <cassert>
 #include <chrono>
 #include <cstddef>
 #include <cstdlib>
