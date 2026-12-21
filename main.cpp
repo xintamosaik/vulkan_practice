@@ -254,6 +254,15 @@ namespace {
             createDepthResources();
         }
 
+        /**
+         * Creates the Vulkan instance, providing application metadata and enabling required
+         * instance extensions and (in debug builds) validation layers.
+         *
+         * @see <a href="https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/00_Setup/01_Instance.html">Vulkan instance</a>
+         * @see <a href="https://docs.vulkan.org/spec/latest/chapters/initialization.html#VkApplicationInfo">Application metadata</a>
+         * @see <a href="https://docs.vulkan.org/spec/latest/chapters/extensions.html">Vulkan extensions</a>
+         * @see <a href="https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/00_Setup/02_Validation_layers.html">Vulkan validation layers</a>
+         */
         void createInstance() {
             constexpr vk::ApplicationInfo appInfo{
                 .pApplicationName = "Hello Triangle",
@@ -271,7 +280,7 @@ namespace {
 
             // Check if the required layers are supported by the Vulkan implementation.
             auto layerProperties = context.enumerateInstanceLayerProperties();
-            auto unsupportedLayerIt = std::ranges::find_if(requiredLayers,
+            const auto unsupportedLayerIt = std::ranges::find_if(requiredLayers,
                                                            [&layerProperties](auto const &requiredLayer) {
                                                                return std::ranges::none_of(layerProperties,
                                                                    [requiredLayer](auto const &layerProperty) {
@@ -288,7 +297,7 @@ namespace {
 
             // Check if the required extensions are supported by the Vulkan implementation.
             auto extensionProperties = context.enumerateInstanceExtensionProperties();
-            auto unsupportedPropertyIt =
+            const auto unsupportedPropertyIt =
                     std::ranges::find_if(requiredExtensions,
                                          [&extensionProperties](auto const &requiredExtension) {
                                              return std::ranges::none_of(extensionProperties,
@@ -303,7 +312,7 @@ namespace {
                 throw std::runtime_error("Required extension not supported: " + std::string(*unsupportedPropertyIt));
             }
 
-            vk::InstanceCreateInfo createInfo{
+            const vk::InstanceCreateInfo createInfo{
                 .pApplicationInfo = &appInfo,
                 .enabledLayerCount = static_cast<uint32_t>(requiredLayers.size()),
                 .ppEnabledLayerNames = requiredLayers.data(),
@@ -317,12 +326,12 @@ namespace {
             if constexpr (!enableValidationLayers)
                 return;
 
-            vk::DebugUtilsMessageSeverityFlagsEXT severityFlags(vk::DebugUtilsMessageSeverityFlagBitsEXT::eWarning |
-                                                                vk::DebugUtilsMessageSeverityFlagBitsEXT::eError);
-            vk::DebugUtilsMessageTypeFlagsEXT messageTypeFlags(
+            constexpr vk::DebugUtilsMessageSeverityFlagsEXT severityFlags(vk::DebugUtilsMessageSeverityFlagBitsEXT::eWarning |
+                                                                          vk::DebugUtilsMessageSeverityFlagBitsEXT::eError);
+            constexpr vk::DebugUtilsMessageTypeFlagsEXT messageTypeFlags(
                 vk::DebugUtilsMessageTypeFlagBitsEXT::eGeneral | vk::DebugUtilsMessageTypeFlagBitsEXT::ePerformance |
                 vk::DebugUtilsMessageTypeFlagBitsEXT::eValidation);
-            vk::DebugUtilsMessengerCreateInfoEXT debugUtilsMessengerCreateInfoEXT{
+            constexpr vk::DebugUtilsMessengerCreateInfoEXT debugUtilsMessengerCreateInfoEXT{
                 .messageSeverity = severityFlags,
                 .messageType = messageTypeFlags,
                 .pfnUserCallback = &debugCallback
@@ -601,7 +610,7 @@ namespace {
         }
 
         void createColorResources() {
-            vk::Format colorFormat = swapChainSurfaceFormat.format;
+            const vk::Format colorFormat = swapChainSurfaceFormat.format;
 
             std::tie(colorImage, colorImageMemory) = createImage(swapChainExtent.width,
                                                                  swapChainExtent.height,
