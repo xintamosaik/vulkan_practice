@@ -322,6 +322,15 @@ namespace {
             instance = vk::raii::Instance(context, createInfo);
         }
 
+        /**
+         * Creates a debug messenger in builds with validation enabled, reporting warning and
+         * error messages for general, validation, and performance events.
+         *
+         * @see <a href="https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/00_Setup/02_Validation_layers.html">Vulkan validation layers</a>
+         * @see <a href="https://docs.vulkan.org/refpages/latest/refpages/source/VkDebugUtilsMessengerCreateInfoEXT.html">Debug messenger create info</a>
+         * @see <a href="https://docs.vulkan.org/refpages/latest/refpages/source/VkDebugUtilsMessageSeverityFlagBitsEXT.html">Debug message severity</a>
+         * @see <a href="https://docs.vulkan.org/refpages/latest/refpages/source/VkDebugUtilsMessageTypeFlagBitsEXT.html">Debug message types</a>
+         */
         void setupDebugMessenger() {
             if constexpr (!enableValidationLayers)
                 return;
@@ -339,6 +348,13 @@ namespace {
             debugMessenger = instance.createDebugUtilsMessengerEXT(debugUtilsMessengerCreateInfoEXT);
         }
 
+        /**
+         * Creates a Vulkan surface for the GLFW window, providing a presentation target
+         * for device selection and swap-chain creation.
+         *
+         * @see <a href="https://www.glfw.org/docs/latest/group__vulkan.html#ga1a24536bec3f80b08ead18e28e6ae965">GLFW Vulkan window surface</a>
+         * @see <a href="https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/01_Presentation/00_Window_surface.html">Vulkan window surface</a>
+         */
         void createSurface() {
             VkSurfaceKHR _surface;
             if (glfwCreateWindowSurface(*instance, window, nullptr, &_surface) != 0) {
@@ -347,6 +363,13 @@ namespace {
             surface = vk::raii::SurfaceKHR(instance, _surface);
         }
 
+        /**
+         * Checks whether a physical device supports the API version, graphics/presentation queue,
+         * extensions, and features required by this application.
+         *
+         * @see <a href="https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/00_Setup/03_Physical_devices_and_queue_families.html">Physical devices and queue families</a>
+         * @see <a href="https://docs.vulkan.org/refpages/latest/refpages/source/VkPhysicalDeviceVulkan13Features.html">Vulkan 1.3 device features</a>
+         */
         bool isDeviceSuitable(vk::raii::PhysicalDevice const &candidateDevice) {
             // Check if the candidateDevice supports the Vulkan 1.3 API version
             bool supportsVulkan1_3 = candidateDevice.getProperties().apiVersion >= VK_API_VERSION_1_3;
@@ -395,6 +418,13 @@ namespace {
                    supportsRequiredFeatures;
         }
 
+        /**
+         * Selects the first enumerated physical device that meets the application's requirements,
+         * or throws if no suitable device is available.
+         *
+         * @see <a href="https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/00_Setup/03_Physical_devices_and_queue_families.html">Physical device selection</a>
+         * @see <a href="https://docs.vulkan.org/refpages/latest/refpages/source/vkEnumeratePhysicalDevices.html">Enumerating physical devices</a>
+         */
         void pickPhysicalDevice() {
             std::vector<vk::raii::PhysicalDevice> physicalDevices = instance.enumeratePhysicalDevices();
             auto const devIter = std::ranges::find_if(physicalDevices, [&](auto const &candidateDevice) {
@@ -407,6 +437,15 @@ namespace {
             msaaSamples = getMaxUsableSampleCount();
         }
 
+        /**
+         * Creates the logical device with the required queue and features, then retrieves its
+         * graphics/presentation queue.
+         *
+         * @see <a href="https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/00_Setup/04_Logical_device_and_queues.html">Logical device and queues</a>
+         * @see <a href="https://docs.vulkan.org/refpages/latest/refpages/source/VkPhysicalDeviceFeatures2.html">Device feature chain</a>
+         * @see <a href="https://docs.vulkan.org/refpages/latest/refpages/source/VkPhysicalDeviceVulkan13Features.html">Vulkan 1.3 features</a>
+         * @see <a href="https://docs.vulkan.org/refpages/latest/refpages/source/VkPhysicalDeviceExtendedDynamicStateFeaturesEXT.html">Extended dynamic state</a>
+         */
         void createLogicalDevice() {
             std::vector<vk::QueueFamilyProperties> queueFamilyProperties = physicalDevice.getQueueFamilyProperties();
 
@@ -448,6 +487,14 @@ namespace {
             queue = vk::raii::Queue(device, queueIndex, 0);
         }
 
+        /**
+         * Creates a swap chain for the window surface using its supported capabilities,
+         * formats, and presentation modes, then retrieves its images.
+         *
+         * @see <a href="https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/01_Presentation/01_Swap_chain.html">Vulkan swap chain</a>
+         * @see <a href="https://docs.vulkan.org/refpages/latest/refpages/source/VkSwapchainCreateInfoKHR.html">Swap-chain create info</a>
+         * @see <a href="https://docs.vulkan.org/refpages/latest/refpages/source/VkSurfaceCapabilitiesKHR.html">Surface capabilities</a>
+         */
         void createSwapChain() {
             const vk::SurfaceCapabilitiesKHR surfaceCapabilities = physicalDevice.getSurfaceCapabilitiesKHR(*surface);
             swapChainExtent = chooseSwapExtent(surfaceCapabilities);
