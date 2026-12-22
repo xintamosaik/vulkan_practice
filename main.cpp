@@ -113,138 +113,134 @@ namespace {
 
     private:
         /**
-         * WINDOW init
+         * WINDOW
          */
         // Declared first, so GLFW outlives every Vulkan member below. See glfw_guard.h.
-        GlfwGuard glfwGuard; // init window
-        GLFWwindow *window = nullptr; // init window
+        GlfwGuard glfwGuard;
+        GLFWwindow *window = nullptr;
 
         /**
-         * VULKAN init
+         * VULKAN
          */
-        vk::raii::Context context; // init vulkan
-        vk::raii::Instance instance = nullptr; // init vulkan
-        vk::raii::DebugUtilsMessengerEXT debugMessenger = nullptr; // init vulkan
-        vk::raii::SurfaceKHR surface = nullptr; // init vulkan
-        vk::raii::PhysicalDevice physicalDevice = nullptr; // init vulkan
-        vk::SampleCountFlagBits msaaSamples = vk::SampleCountFlagBits::e1; // init vulkan
-        vk::raii::Device device = nullptr; // init vulkan
-        uint32_t queueIndex = ~0; // init vulkan
-        vk::raii::Queue queue = nullptr; // init vulkan
+        vk::raii::Context context;
+        vk::raii::Instance instance = nullptr;
+        vk::raii::DebugUtilsMessengerEXT debugMessenger = nullptr;
+        vk::raii::SurfaceKHR surface = nullptr;
+        vk::raii::PhysicalDevice physicalDevice = nullptr;
+        vk::SampleCountFlagBits msaaSamples = vk::SampleCountFlagBits::e1;
+        vk::raii::Device device = nullptr;
+        uint32_t queueIndex = ~0;
+        vk::raii::Queue queue = nullptr;
 
         /**
-         * VULKAN init+resize
+         * VULKAN +resize
          */
-        vk::raii::SwapchainKHR swapChain = nullptr; // init+resize vulkan
-        std::vector<vk::Image> swapChainImages; // init+resize vulkan
-        vk::SurfaceFormatKHR swapChainSurfaceFormat; // init+resize vulkan
-        vk::Extent2D swapChainExtent; // init+resize vulkan
-        std::vector<vk::raii::ImageView> swapChainImageViews; // init+resize vulkan
+        vk::raii::SwapchainKHR swapChain = nullptr;
+        std::vector<vk::Image> swapChainImages;
+        vk::SurfaceFormatKHR swapChainSurfaceFormat;
+        vk::Extent2D swapChainExtent;
+        std::vector<vk::raii::ImageView> swapChainImageViews;
 
         /**
-         * PIPELINE init
+         * PIPELINE
          */
-        vk::raii::DescriptorSetLayout descriptorSetLayout = nullptr; // init pipeline
+        vk::raii::DescriptorSetLayout descriptorSetLayout = nullptr;
 
         /**
-         * PIPELINE init+loop
+         * PIPELINE +loop
          */
-        vk::raii::PipelineLayout pipelineLayout = nullptr; // init+loop pipeline
-        vk::raii::Pipeline graphicsPipeline = nullptr; // init+loop pipeline
+        vk::raii::PipelineLayout pipelineLayout = nullptr;
+        vk::raii::Pipeline graphicsPipeline = nullptr;
 
         /**
-         * RENDER init+resize
+         * RENDER +resize
          */
-        vk::raii::Image colorImage = nullptr; // init+resize render
-        vk::raii::DeviceMemory colorImageMemory = nullptr; // init+resize render
-        vk::raii::ImageView colorImageView = nullptr; // init+resize render
+        vk::raii::Image colorImage = nullptr;
+        vk::raii::DeviceMemory colorImageMemory = nullptr;
+        vk::raii::ImageView colorImageView = nullptr;
 
-        vk::raii::Image depthImage = nullptr; // init+resize render
-        vk::raii::DeviceMemory depthImageMemory = nullptr; // init+resize render
-        vk::raii::ImageView depthImageView = nullptr; // init+resize render
-
-        /**
-         * TEXTURE init
-         */
-        uint32_t mipLevels = 0; // init texture
+        vk::raii::Image depthImage = nullptr;
+        vk::raii::DeviceMemory depthImageMemory = nullptr;
+        vk::raii::ImageView depthImageView = nullptr;
 
         /**
-         * TEXTURE init
+         * TEXTURE
          */
-        vk::raii::Image textureImage = nullptr; // init texture
-        vk::raii::DeviceMemory textureImageMemory = nullptr; // init texture
+        uint32_t mipLevels = 0;
+        vk::raii::Image textureImage = nullptr;
+        vk::raii::DeviceMemory textureImageMemory = nullptr;
 
         /**
-         * TEXTURE init+loop
+         * TEXTURE +loop
          */
-        vk::raii::ImageView textureImageView = nullptr; // init+loop texture
-        vk::raii::Sampler textureSampler = nullptr; // init+loop texture
+        vk::raii::ImageView textureImageView = nullptr;
+        vk::raii::Sampler textureSampler = nullptr;
 
         /**
-         * MODEL init
+         * MODEL
          */
-        std::vector<Vertex> vertices; // init model
-        std::vector<uint32_t> indices; // init model
+        std::vector<Vertex> vertices;
+        std::vector<uint32_t> indices;
 
         /**
-         * BUFFER init
+         * BUFFER
          */
-        vk::raii::DeviceMemory vertexBufferMemory = nullptr; // init buffer
-        vk::raii::DeviceMemory indexBufferMemory = nullptr; // init buffer
+        vk::raii::DeviceMemory vertexBufferMemory = nullptr;
+        vk::raii::DeviceMemory indexBufferMemory = nullptr;
 
         /**
-         * BUFFER init+loop
+         * BUFFER +loop
          */
-        vk::raii::Buffer vertexBuffer = nullptr; // init+loop buffer
-        vk::raii::Buffer indexBuffer = nullptr; // init+loop buffer
+        vk::raii::Buffer vertexBuffer = nullptr;
+        vk::raii::Buffer indexBuffer = nullptr;
 
         /**
-         * UNIFORM init
+         * UNIFORM
          */
-        std::vector<vk::raii::DeviceMemory> uniformBuffersMemory; // init uniform
+        std::vector<vk::raii::DeviceMemory> uniformBuffersMemory;
 
         /**
-         * UNIFORM init+loop
+         * UNIFORM +loop
          */
-        std::vector<vk::raii::Buffer> uniformBuffers; // init+loop uniform
-        std::vector<void *> uniformBuffersMapped; // init+loop uniform
+        std::vector<vk::raii::Buffer> uniformBuffers;
+        std::vector<void *> uniformBuffersMapped;
 
         /**
-         * DESCRIPTOR init
+         * DESCRIPTOR
          */
-        vk::raii::DescriptorPool descriptorPool = nullptr; // init descriptor
+        vk::raii::DescriptorPool descriptorPool = nullptr;
 
         /**
-         * DESCRIPTOR init+loop
+         * DESCRIPTOR +loop
          */
-        std::vector<vk::raii::DescriptorSet> descriptorSets; // init+loop descriptor
+        std::vector<vk::raii::DescriptorSet> descriptorSets;
 
         /**
-         * COMMAND init
+         * COMMAND
          */
-        vk::raii::CommandPool commandPool = nullptr; // init command
+        vk::raii::CommandPool commandPool = nullptr;
 
         /**
-         * COMMAND init+loop
+         * COMMAND +loop
          */
-        std::vector<vk::raii::CommandBuffer> commandBuffers; // init+loop command
+        std::vector<vk::raii::CommandBuffer> commandBuffers;
 
         /**
-         * SYNC init+loop
+         * SYNC +loop
          */
-        std::vector<vk::raii::Semaphore> presentCompleteSemaphores; // init+loop sync
-        std::vector<vk::raii::Semaphore> renderFinishedSemaphores; // init+loop sync
-        std::vector<vk::raii::Fence> inFlightFences; // init+loop sync
+        std::vector<vk::raii::Semaphore> presentCompleteSemaphores;
+        std::vector<vk::raii::Semaphore> renderFinishedSemaphores;
+        std::vector<vk::raii::Fence> inFlightFences;
 
         /**
-         * FRAME loop
+         * FRAME non-init loop
          */
-        uint32_t frameIndex = 0; // loop frame
+        uint32_t frameIndex = 0;
         
         /**
-         * FRAME loop+resize
+         * FRAME non-init loop+resize
          */
-        bool framebufferResized = false; // loop resize
+        bool framebufferResized = false;
 
         // init vulkan
         std::vector<const char *> requiredDeviceExtension = {
