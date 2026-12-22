@@ -111,15 +111,15 @@ namespace {
         static constexpr int SIZE_Z = 3;
         std::array<uint8_t, SIZE_X * SIZE_Y * SIZE_Z> blocks{};
         
-        uint8_t& at(int x, int y, int z) {
+        uint8_t& at(const int x, const int y, const int z) {
             return blocks[x + z * SIZE_X + y * SIZE_X * SIZE_Z];
         }
         
-        const uint8_t& at(int x, int y, int z) const {
+        [[nodiscard]] const uint8_t& at(const int x, const int y, const int z) const {
             return blocks[x + z * SIZE_X + y * SIZE_X * SIZE_Z];
         }
         
-        void fill(uint8_t id) {
+        void fill(const uint8_t id) {
             blocks.fill(id);
         }
     };
@@ -257,6 +257,14 @@ namespace {
          * FRAME non-init loop
          */
         uint32_t frameIndex = 0;
+
+        // Camera state
+        glm::vec3 cameraPos{0.0f, 2.0f, 5.0f};
+        float yaw = -90.0f;
+        float pitch = 0.0f;
+        float lastMouseX = 400.0f;
+        float lastMouseY = 300.0f;
+        bool firstMouse = true;
         
         /**
          * FRAME non-init loop+resize
@@ -275,12 +283,44 @@ namespace {
             window = glfwCreateWindow(WIDTH, HEIGHT, "Vulkan", nullptr, nullptr);
             glfwSetWindowUserPointer(window, this);
             glfwSetFramebufferSizeCallback(window, framebufferResizeCallback);
+            glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+            glfwSetCursorPosCallback(window, mouseCallback);
         }
 
         static void framebufferResizeCallback(GLFWwindow *callbackWindow, int width, int height) {
             // ReSharper disable once CppReinterpretCastFromVoidPtr
             const auto app = reinterpret_cast<HelloTriangleApplication *>(glfwGetWindowUserPointer(callbackWindow));
             app->framebufferResized = true;
+        }
+
+        static void mouseCallback(GLFWwindow *callbackWindow, const double pos_x, const double pos_y) {
+            // ReSharper disable once CppReinterpretCastFromVoidPtr
+            const auto app = reinterpret_cast<HelloTriangleApplication *>(glfwGetWindowUserPointer(callbackWindow));
+            app->handleMouse(pos_x, pos_y);
+        }
+
+        void handleMouse(const double pos_x, const double pos_y) {
+            if (firstMouse) {
+                lastMouseX = static_cast<float>(pos_x);
+                lastMouseY = static_cast<float>(pos_y);
+                firstMouse = false;
+            }
+
+            float offset_x = static_cast<float>(pos_x) - lastMouseX;
+            float offset_y = lastMouseY - static_cast<float>(pos_y);  // reversed for Y
+            lastMouseX = static_cast<float>(pos_x);
+            lastMouseY = static_cast<float>(pos_y);
+
+            constexpr float sensitivity = 0.1f;
+            offset_x *= sensitivity;
+            offset_y *= sensitivity;
+
+            yaw += offset_x;
+            pitch += offset_y;
+
+            // Clamp pitch to avoid gimbal lock
+            if (pitch > 89.0f) pitch = 89.0f;
+            if (pitch < -89.0f) pitch = -89.0f;
         }
 
         void initVulkan() {
@@ -859,10 +899,9 @@ namespace {
                              const vk::Format imageFormat,
                              const int32_t texWidth,
                              const int32_t texHeight,
-                             uint32_t levelCount) const {
+                             const uint32_t levelCount) const {
             // Check if image format supports linear blitting
-            vk::FormatProperties formatProperties = physicalDevice.getFormatProperties(imageFormat);
-            if (!(formatProperties.optimalTilingFeatures & vk::FormatFeatureFlagBits::eSampledImageFilterLinear)) {
+            if (const vk::FormatProperties formatProperties = physicalDevice.getFormatProperties(imageFormat); !(formatProperties.optimalTilingFeatures & vk::FormatFeatureFlagBits::eSampledImageFilterLinear)) {
                 throw std::runtime_error("texture image format does not support linear blitting!");
             }
 
@@ -1000,13 +1039,13 @@ namespace {
         [[nodiscard]] std::pair<vk::raii::Image, vk::raii::DeviceMemory>
         createImage(const uint32_t width,
                     const uint32_t height,
-                    uint32_t levelCount,
+                    const uint32_t levelCount,
                     const vk::SampleCountFlagBits numSamples,
                     const vk::Format format,
                     const vk::ImageTiling tiling,
                     const vk::ImageUsageFlags usage,
                     const vk::MemoryPropertyFlags properties) const {
-            vk::ImageCreateInfo imageInfo{
+            const vk::ImageCreateInfo imageInfo{
                 .imageType = vk::ImageType::e2D,
                 .format = format,
                 .extent = {.width = width, .height = height, .depth = 1},
@@ -1132,9 +1171,9 @@ namespace {
             // Helper: add a cube at grid position (gx, gy, gz)
             auto addCube = [&](int gx, int gy, int gz) {
                 const float ox = static_cast<float>(gx) - 1.0f;  // center the 3×3 grid
-                const float oy = static_cast<float>(gy);
+                const auto oy = static_cast<float>(gy);
                 const float oz = static_cast<float>(gz) - 1.0f;
-                const uint32_t base = static_cast<uint32_t>(vertices.size());
+                const auto base = static_cast<uint32_t>(vertices.size());
                 
                 vertices.insert(vertices.end(), {
                     // Front face (z = +0.5)
@@ -1511,19 +1550,20 @@ namespace {
         }
 
         void updateUniformBuffer(uint32_t currentImage) const {  // TODO: replace model rotation with camera controls
-            static auto startTime = std::chrono::high_resolution_clock::now();
-
-            const auto currentTime = std::chrono::high_resolution_clock::now();
-            const float time = std::chrono::duration<float>(currentTime - startTime).count();
+            // Compute camera direction from yaw/pitch
+            glm::vec3 direction;
+            direction.x = std::cos(glm::radians(yaw)) * std::cos(glm::radians(pitch));
+            direction.y = std::sin(glm::radians(pitch));
+            direction.z = std::sin(glm::radians(yaw)) * std::cos(glm::radians(pitch));
+            direction = glm::normalize(direction);
 
             const UniformBufferObject ubo{
                 .model = glm::mat4(1.0f),
-                .view = lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f),
-                               glm::vec3(0.0f, 0.0f, 1.0f)),
+                .view = lookAt(cameraPos, cameraPos + direction, glm::vec3(0.0f, 1.0f, 0.0f)),
                 .proj = glm::perspective(glm::radians(45.0f),
                                          static_cast<float>(swapChainExtent.width) /
                                          static_cast<float>(swapChainExtent.height),
-                                         0.1f, 10.0f)
+                                         0.1f, 100.0f)
             };
 
             memcpy(uniformBuffersMapped[currentImage], &ubo, sizeof(ubo));
