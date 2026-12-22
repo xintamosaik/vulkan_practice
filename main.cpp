@@ -352,8 +352,14 @@ namespace {
 
         void mainLoop() {
             bool escPressed = false;
+            auto lastTime = std::chrono::high_resolution_clock::now();
             while (!glfwWindowShouldClose(window)) {
                 glfwPollEvents();
+                
+                // Delta time for frame-rate independent movement
+                const auto now = std::chrono::high_resolution_clock::now();
+                const float deltaTime = std::chrono::duration<float>(now - lastTime).count();
+                lastTime = now;
                 
                 // Toggle cursor capture on Esc press
                 if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS && !escPressed) {
@@ -364,6 +370,27 @@ namespace {
                     firstMouse = true;  // reset mouse delta on recapture
                 } else if (glfwGetKey(window, GLFW_KEY_ESCAPE) != GLFW_PRESS) {
                     escPressed = false;
+                }
+                
+                // WASD movement (horizontal, based on yaw)
+                if (cursorCaptured) {
+                    constexpr float speed = 3.0f;  // units per second
+                    const float velocity = speed * deltaTime;
+                    
+                    // Forward direction from yaw (horizontal, ignore pitch)
+                    glm::vec3 forward{
+                        std::cos(glm::radians(yaw)),
+                        0.0f,
+                        std::sin(glm::radians(yaw))
+                    };
+                    forward = glm::normalize(forward);
+                    
+                    if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) {
+                        cameraPos += forward * velocity;
+                    }
+                    if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS) {
+                        cameraPos -= forward * velocity;
+                    }
                 }
                 
                 drawFrame();
