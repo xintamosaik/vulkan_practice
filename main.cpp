@@ -781,7 +781,7 @@ namespace {
         }
 
         void createTextureImage() {  // TODO: replace for voxel engine
-            const char* textureFile = DIRT_TEXTURE_FILE_PATH;
+            constexpr auto textureFile = STONE_TEXTURE_FILE_PATH;
 
             int texWidth, texHeight, texChannels;
             std::unique_ptr<stbi_uc, decltype(&stbi_image_free)> pixels(
