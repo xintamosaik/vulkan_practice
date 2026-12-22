@@ -166,21 +166,21 @@ namespace {
         /**
          * TEXTURE
          */
-        uint32_t mipLevels = 0;
-        vk::raii::Image textureImage = nullptr;
-        vk::raii::DeviceMemory textureImageMemory = nullptr;
+        uint32_t mipLevels = 0;  // TODO: replace for voxel engine
+        vk::raii::Image textureImage = nullptr;  // TODO: replace for voxel engine
+        vk::raii::DeviceMemory textureImageMemory = nullptr;  // TODO: replace for voxel engine
 
         /**
          * TEXTURE +loop
          */
-        vk::raii::ImageView textureImageView = nullptr;
-        vk::raii::Sampler textureSampler = nullptr;
+        vk::raii::ImageView textureImageView = nullptr;  // TODO: replace for voxel engine
+        vk::raii::Sampler textureSampler = nullptr;  // TODO: replace for voxel engine
 
         /**
          * MODEL
          */
-        std::vector<Vertex> vertices;
-        std::vector<uint32_t> indices;
+        std::vector<Vertex> vertices;  // TODO: replace for voxel engine
+        std::vector<uint32_t> indices;  // TODO: replace for voxel engine
 
         /**
          * BUFFER
@@ -779,7 +779,7 @@ namespace {
                                        vk::FormatFeatureFlagBits::eDepthStencilAttachment);
         }
 
-        void createTextureImage() {
+        void createTextureImage() {  // TODO: replace for voxel engine
             int texWidth, texHeight, texChannels;
             std::unique_ptr<stbi_uc, decltype(&stbi_image_free)> pixels(
                 stbi_load(TEXTURE_PATH.c_str(), &texWidth, &texHeight, &texChannels, STBI_rgb_alpha), stbi_image_free);
@@ -834,7 +834,7 @@ namespace {
             endSingleTimeCommands(std::move(commandBuffer));
         }
 
-        void generateMipmaps(const vk::raii::CommandBuffer &commandBuffer,
+        void generateMipmaps(const vk::raii::CommandBuffer &commandBuffer,  // TODO: replace for voxel engine
                              const vk::raii::Image &image,
                              const vk::Format imageFormat,
                              const int32_t texWidth,
@@ -939,13 +939,13 @@ namespace {
             return vk::SampleCountFlagBits::e1;
         }
 
-        void createTextureImageView() {
+        void createTextureImageView() {  // TODO: replace for voxel engine
             textureImageView = createImageView(*textureImage, vk::Format::eR8G8B8A8Srgb,
                                                vk::ImageAspectFlagBits::eColor,
                                                mipLevels);
         }
 
-        void createTextureSampler() {
+        void createTextureSampler() {  // TODO: replace for voxel engine
             const vk::PhysicalDeviceProperties properties = physicalDevice.getProperties();
             const vk::SamplerCreateInfo samplerInfo{
                 .magFilter = vk::Filter::eLinear,
@@ -1063,7 +1063,7 @@ namespace {
             commandBuffer.copyBufferToImage(buffer, image, vk::ImageLayout::eTransferDstOptimal, region);
         }
 
-        void loadModel() {
+        void loadModel() {  // TODO: replace for voxel engine
             tinyobj::attrib_t attrib;
             std::vector<tinyobj::shape_t> shapes;
             std::vector<tinyobj::material_t> materials;
@@ -1421,7 +1421,7 @@ namespace {
             }
         }
 
-        void updateUniformBuffer(uint32_t currentImage) const {
+        void updateUniformBuffer(uint32_t currentImage) const {  // TODO: replace model rotation with camera controls
             static auto startTime = std::chrono::high_resolution_clock::now();
 
             const auto currentTime = std::chrono::high_resolution_clock::now();
