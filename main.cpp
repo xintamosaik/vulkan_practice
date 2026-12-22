@@ -2,6 +2,7 @@
 #include <array>
 #include <cassert>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdlib>
 #include <cstring>
@@ -102,6 +103,61 @@ namespace {
         alignas(16) glm::mat4 view;
         alignas(16) glm::mat4 proj;
     };
+
+    // ============================================
+    // Procedural texture generation (free functions)
+    // ============================================
+
+    // Hash function: deterministic pseudo-random value from 2D coordinates
+    float hash(const float x, const float y) {
+        const float n = std::sin(x * 12.9898f + y * 78.233f) * 43758.5453f;
+        return n - std::floor(n);
+    }
+
+    // Color struct for RGB values 0.0 to 1.0
+    struct Color {
+        float r, g, b;
+    };
+
+    // Linear interpolation between two colors
+    Color lerpColor(const Color& a, const Color& b, float t) {
+        return {
+            a.r + (b.r - a.r) * t,
+            a.g + (b.g - a.g) * t,
+            a.b + (b.b - a.b) * t
+        };
+    }
+
+    // Map noise value (0.0-1.0) to a color gradient
+    Color mapNoiseToColor(float noise, const Color& dark, const Color& light) {
+        return lerpColor(dark, light, noise);
+    }
+
+    // Generate a texture with per-pixel noise
+    // Returns RGBA pixel array (width * height * 4 bytes)
+    std::vector<uint8_t> generateTexture(
+        const int width, const int height,
+        float frequency,
+        const Color& dark,
+        const Color& light) {
+
+        std::vector<uint8_t> pixels(width * height * 4);
+
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                const float noise = hash(static_cast<float>(x), static_cast<float>(y));
+                auto [r, g, b] = mapNoiseToColor(noise, dark, light);
+
+                const int idx = (y * width + x) * 4;
+                pixels[idx + 0] = static_cast<uint8_t>(r * 255.0f);
+                pixels[idx + 1] = static_cast<uint8_t>(g * 255.0f);
+                pixels[idx + 2] = static_cast<uint8_t>(b * 255.0f);
+                pixels[idx + 3] = 255;  // alpha
+            }
+        }
+
+        return pixels;
+    }
 
     class HelloTriangleApplication {
     public:
@@ -780,30 +836,25 @@ namespace {
         }
 
         void createTextureImage() {  // TODO: replace for voxel engine
-            int texWidth, texHeight, texChannels;
-            std::unique_ptr<stbi_uc, decltype(&stbi_image_free)> pixels(
-                stbi_load(TEXTURE_PATH.c_str(), &texWidth, &texHeight, &texChannels, STBI_rgb_alpha), stbi_image_free);
+            constexpr int texWidth = 16;
+            constexpr int texHeight = 16;
+            const auto pixels = generateTexture(texWidth, texHeight, 0.1f,
+                                           Color{.r = 0.3f, .g = 0.2f, .b = 0.1f},   // dark brown
+                                           Color{.r = 0.7f, .g = 0.5f, .b = 0.3f});  // light brown
 
-            if (!pixels) {
-                throw std::runtime_error("failed to load texture image!");
-            }
-            if (texWidth <= 0 || texHeight <= 0) {
-                throw std::runtime_error("texture image has invalid dimensions!");
-            }
-
-            const auto width = static_cast<std::size_t>(texWidth);
-            const auto height = static_cast<std::size_t>(texHeight);
+            constexpr auto width = static_cast<std::size_t>(texWidth);
+            constexpr auto height = static_cast<std::size_t>(texHeight);
             constexpr std::size_t bytesPerPixel = 4;
-            if (width > std::numeric_limits<std::size_t>::max() / height / bytesPerPixel) {
+            if constexpr (width > std::numeric_limits<std::size_t>::max() / height / bytesPerPixel) {
                 throw std::length_error("texture image is too large!");
             }
-            const std::size_t imageSize = width * height * bytesPerPixel;
+            constexpr std::size_t imageSize = width * height * bytesPerPixel;
             if constexpr (sizeof(std::size_t) > sizeof(vk::DeviceSize)) {
-                if (imageSize > static_cast<std::size_t>(std::numeric_limits<vk::DeviceSize>::max())) {
+                if constexpr (imageSize > static_cast<std::size_t>(std::numeric_limits<vk::DeviceSize>::max())) {
                     throw std::length_error("texture image is too large!");
                 }
             }
-            const auto imageBufferSize = static_cast<vk::DeviceSize>(imageSize);
+            constexpr auto imageBufferSize = static_cast<vk::DeviceSize>(imageSize);
             mipLevels = static_cast<uint32_t>(std::floor(std::log2(std::max(texWidth, texHeight)))) + 1;
 
             auto [stagingBuffer, stagingBufferMemory] =
@@ -811,7 +862,7 @@ namespace {
                                  vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
 
             void *data = stagingBufferMemory.mapMemory(0, imageBufferSize);
-            memcpy(data, pixels.get(), imageSize);
+            memcpy(data, pixels.data(), imageSize);
             stagingBufferMemory.unmapMemory();
 
             std::tie(textureImage, textureImageMemory) =
@@ -948,14 +999,14 @@ namespace {
         void createTextureSampler() {  // TODO: replace for voxel engine
             const vk::PhysicalDeviceProperties properties = physicalDevice.getProperties();
             const vk::SamplerCreateInfo samplerInfo{
-                .magFilter = vk::Filter::eLinear,
-                .minFilter = vk::Filter::eLinear,
-                .mipmapMode = vk::SamplerMipmapMode::eLinear,
+                .magFilter = vk::Filter::eNearest,
+                .minFilter = vk::Filter::eNearest,
+                .mipmapMode = vk::SamplerMipmapMode::eNearest,
                 .addressModeU = vk::SamplerAddressMode::eRepeat,
                 .addressModeV = vk::SamplerAddressMode::eRepeat,
                 .addressModeW = vk::SamplerAddressMode::eRepeat,
                 .mipLodBias = 0.0f,
-                .anisotropyEnable = vk::True,
+                .anisotropyEnable = vk::False,
                 .maxAnisotropy = properties.limits.maxSamplerAnisotropy,
                 .compareEnable = vk::False,
                 .compareOp = vk::CompareOp::eAlways
@@ -1103,44 +1154,44 @@ namespace {
         }
 
         void createModel() {
-            const glm::vec3 red{1.0f, 0.0f, 0.0f};
-            const glm::vec3 green{0.0f, 1.0f, 0.0f};
-            const glm::vec3 blue{0.0f, 0.0f, 1.0f};
-            const glm::vec3 yellow{1.0f, 1.0f, 0.0f};
-            const glm::vec3 cyan{0.0f, 1.0f, 1.0f};
-            const glm::vec3 magenta{1.0f, 0.0f, 1.0f};
+            constexpr glm::vec3 red{1.0f, 0.0f, 0.0f};
+            constexpr glm::vec3 green{0.0f, 1.0f, 0.0f};
+            constexpr glm::vec3 blue{0.0f, 0.0f, 1.0f};
+            constexpr glm::vec3 yellow{1.0f, 1.0f, 0.0f};
+            constexpr glm::vec3 cyan{0.0f, 1.0f, 1.0f};
+            constexpr glm::vec3 magenta{1.0f, 0.0f, 1.0f};
 
             vertices = {
                 // Front face (z = +0.5) — red
-                Vertex{glm::vec3(-0.5f, -0.5f,  0.5f), red,    glm::vec2(0.0f, 0.0f)},
-                Vertex{glm::vec3( 0.5f, -0.5f,  0.5f), red,    glm::vec2(1.0f, 0.0f)},
-                Vertex{glm::vec3( 0.5f,  0.5f,  0.5f), red,    glm::vec2(1.0f, 1.0f)},
-                Vertex{glm::vec3(-0.5f,  0.5f,  0.5f), red,    glm::vec2(0.0f, 1.0f)},
+                Vertex{.pos = glm::vec3(-0.5f, -0.5f,  0.5f), .color = red,    .texCoord = glm::vec2(0.0f, 0.0f)},
+                Vertex{.pos = glm::vec3( 0.5f, -0.5f,  0.5f), .color = red,    .texCoord = glm::vec2(1.0f, 0.0f)},
+                Vertex{.pos = glm::vec3( 0.5f,  0.5f,  0.5f), .color = red,    .texCoord = glm::vec2(1.0f, 1.0f)},
+                Vertex{.pos = glm::vec3(-0.5f,  0.5f,  0.5f), .color = red,    .texCoord = glm::vec2(0.0f, 1.0f)},
                 // Back face (z = -0.5) — green
-                Vertex{glm::vec3( 0.5f, -0.5f, -0.5f), green,  glm::vec2(0.0f, 0.0f)},
-                Vertex{glm::vec3(-0.5f, -0.5f, -0.5f), green,  glm::vec2(1.0f, 0.0f)},
-                Vertex{glm::vec3(-0.5f,  0.5f, -0.5f), green,  glm::vec2(1.0f, 1.0f)},
-                Vertex{glm::vec3( 0.5f,  0.5f, -0.5f), green,  glm::vec2(0.0f, 1.0f)},
+                Vertex{.pos = glm::vec3( 0.5f, -0.5f, -0.5f), .color = green,  .texCoord = glm::vec2(0.0f, 0.0f)},
+                Vertex{.pos = glm::vec3(-0.5f, -0.5f, -0.5f), .color = green,  .texCoord = glm::vec2(1.0f, 0.0f)},
+                Vertex{.pos = glm::vec3(-0.5f,  0.5f, -0.5f), .color = green,  .texCoord = glm::vec2(1.0f, 1.0f)},
+                Vertex{.pos = glm::vec3( 0.5f,  0.5f, -0.5f), .color = green,  .texCoord = glm::vec2(0.0f, 1.0f)},
                 // Left face (x = -0.5) — blue
-                Vertex{glm::vec3(-0.5f, -0.5f, -0.5f), blue,   glm::vec2(0.0f, 0.0f)},
-                Vertex{glm::vec3(-0.5f, -0.5f,  0.5f), blue,   glm::vec2(1.0f, 0.0f)},
-                Vertex{glm::vec3(-0.5f,  0.5f,  0.5f), blue,   glm::vec2(1.0f, 1.0f)},
-                Vertex{glm::vec3(-0.5f,  0.5f, -0.5f), blue,   glm::vec2(0.0f, 1.0f)},
+                Vertex{.pos = glm::vec3(-0.5f, -0.5f, -0.5f), .color = blue,   .texCoord = glm::vec2(0.0f, 0.0f)},
+                Vertex{.pos = glm::vec3(-0.5f, -0.5f,  0.5f), .color = blue,   .texCoord = glm::vec2(1.0f, 0.0f)},
+                Vertex{.pos = glm::vec3(-0.5f,  0.5f,  0.5f), .color = blue,   .texCoord = glm::vec2(1.0f, 1.0f)},
+                Vertex{.pos = glm::vec3(-0.5f,  0.5f, -0.5f), .color = blue,   .texCoord = glm::vec2(0.0f, 1.0f)},
                 // Right face (x = +0.5) — yellow
-                Vertex{glm::vec3( 0.5f, -0.5f,  0.5f), yellow, glm::vec2(0.0f, 0.0f)},
-                Vertex{glm::vec3( 0.5f, -0.5f, -0.5f), yellow, glm::vec2(1.0f, 0.0f)},
-                Vertex{glm::vec3( 0.5f,  0.5f, -0.5f), yellow, glm::vec2(1.0f, 1.0f)},
-                Vertex{glm::vec3( 0.5f,  0.5f,  0.5f), yellow, glm::vec2(0.0f, 1.0f)},
+                Vertex{.pos = glm::vec3( 0.5f, -0.5f,  0.5f), .color = yellow, .texCoord = glm::vec2(0.0f, 0.0f)},
+                Vertex{.pos = glm::vec3( 0.5f, -0.5f, -0.5f), .color = yellow, .texCoord = glm::vec2(1.0f, 0.0f)},
+                Vertex{.pos = glm::vec3( 0.5f,  0.5f, -0.5f), .color = yellow, .texCoord = glm::vec2(1.0f, 1.0f)},
+                Vertex{.pos = glm::vec3( 0.5f,  0.5f,  0.5f), .color = yellow, .texCoord = glm::vec2(0.0f, 1.0f)},
                 // Top face (y = +0.5) — cyan
-                Vertex{glm::vec3(-0.5f,  0.5f,  0.5f), cyan,   glm::vec2(0.0f, 0.0f)},
-                Vertex{glm::vec3( 0.5f,  0.5f,  0.5f), cyan,   glm::vec2(1.0f, 0.0f)},
-                Vertex{glm::vec3( 0.5f,  0.5f, -0.5f), cyan,   glm::vec2(1.0f, 1.0f)},
-                Vertex{glm::vec3(-0.5f,  0.5f, -0.5f), cyan,   glm::vec2(0.0f, 1.0f)},
+                Vertex{.pos = glm::vec3(-0.5f,  0.5f,  0.5f), .color = cyan,   .texCoord = glm::vec2(0.0f, 0.0f)},
+                Vertex{.pos = glm::vec3( 0.5f,  0.5f,  0.5f), .color = cyan,   .texCoord = glm::vec2(1.0f, 0.0f)},
+                Vertex{.pos = glm::vec3( 0.5f,  0.5f, -0.5f), .color = cyan,   .texCoord = glm::vec2(1.0f, 1.0f)},
+                Vertex{.pos = glm::vec3(-0.5f,  0.5f, -0.5f), .color = cyan,   .texCoord = glm::vec2(0.0f, 1.0f)},
                 // Bottom face (y = -0.5) — magenta
-                Vertex{glm::vec3(-0.5f, -0.5f, -0.5f), magenta, glm::vec2(0.0f, 0.0f)},
-                Vertex{glm::vec3( 0.5f, -0.5f, -0.5f), magenta, glm::vec2(1.0f, 0.0f)},
-                Vertex{glm::vec3( 0.5f, -0.5f,  0.5f), magenta, glm::vec2(1.0f, 1.0f)},
-                Vertex{glm::vec3(-0.5f, -0.5f,  0.5f), magenta, glm::vec2(0.0f, 1.0f)}
+                Vertex{.pos = glm::vec3(-0.5f, -0.5f, -0.5f), .color = magenta, .texCoord = glm::vec2(0.0f, 0.0f)},
+                Vertex{.pos = glm::vec3( 0.5f, -0.5f, -0.5f), .color = magenta, .texCoord = glm::vec2(1.0f, 0.0f)},
+                Vertex{.pos = glm::vec3( 0.5f, -0.5f,  0.5f), .color = magenta, .texCoord = glm::vec2(1.0f, 1.0f)},
+                Vertex{.pos = glm::vec3(-0.5f, -0.5f,  0.5f), .color = magenta, .texCoord = glm::vec2(0.0f, 1.0f)}
             };
 
             indices = {
