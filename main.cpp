@@ -1103,13 +1103,54 @@ namespace {
         }
 
         void createModel() {
+            const glm::vec3 red{1.0f, 0.0f, 0.0f};
+            const glm::vec3 green{0.0f, 1.0f, 0.0f};
+            const glm::vec3 blue{0.0f, 0.0f, 1.0f};
+            const glm::vec3 yellow{1.0f, 1.0f, 0.0f};
+            const glm::vec3 cyan{0.0f, 1.0f, 1.0f};
+            const glm::vec3 magenta{1.0f, 0.0f, 1.0f};
+
             vertices = {
-                Vertex{glm::vec3(-0.5f, -0.5f, 0.0f), glm::vec3(1.0f, 0.0f, 0.0f), glm::vec2(0.0f, 0.0f)},
-                Vertex{glm::vec3( 0.5f, -0.5f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f), glm::vec2(1.0f, 0.0f)},
-                Vertex{glm::vec3( 0.5f,  0.5f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f), glm::vec2(1.0f, 1.0f)},
-                Vertex{glm::vec3(-0.5f,  0.5f, 0.0f), glm::vec3(1.0f, 1.0f, 0.0f), glm::vec2(0.0f, 1.0f)}
+                // Front face (z = +0.5) — red
+                Vertex{glm::vec3(-0.5f, -0.5f,  0.5f), red,    glm::vec2(0.0f, 0.0f)},
+                Vertex{glm::vec3( 0.5f, -0.5f,  0.5f), red,    glm::vec2(1.0f, 0.0f)},
+                Vertex{glm::vec3( 0.5f,  0.5f,  0.5f), red,    glm::vec2(1.0f, 1.0f)},
+                Vertex{glm::vec3(-0.5f,  0.5f,  0.5f), red,    glm::vec2(0.0f, 1.0f)},
+                // Back face (z = -0.5) — green
+                Vertex{glm::vec3( 0.5f, -0.5f, -0.5f), green,  glm::vec2(0.0f, 0.0f)},
+                Vertex{glm::vec3(-0.5f, -0.5f, -0.5f), green,  glm::vec2(1.0f, 0.0f)},
+                Vertex{glm::vec3(-0.5f,  0.5f, -0.5f), green,  glm::vec2(1.0f, 1.0f)},
+                Vertex{glm::vec3( 0.5f,  0.5f, -0.5f), green,  glm::vec2(0.0f, 1.0f)},
+                // Left face (x = -0.5) — blue
+                Vertex{glm::vec3(-0.5f, -0.5f, -0.5f), blue,   glm::vec2(0.0f, 0.0f)},
+                Vertex{glm::vec3(-0.5f, -0.5f,  0.5f), blue,   glm::vec2(1.0f, 0.0f)},
+                Vertex{glm::vec3(-0.5f,  0.5f,  0.5f), blue,   glm::vec2(1.0f, 1.0f)},
+                Vertex{glm::vec3(-0.5f,  0.5f, -0.5f), blue,   glm::vec2(0.0f, 1.0f)},
+                // Right face (x = +0.5) — yellow
+                Vertex{glm::vec3( 0.5f, -0.5f,  0.5f), yellow, glm::vec2(0.0f, 0.0f)},
+                Vertex{glm::vec3( 0.5f, -0.5f, -0.5f), yellow, glm::vec2(1.0f, 0.0f)},
+                Vertex{glm::vec3( 0.5f,  0.5f, -0.5f), yellow, glm::vec2(1.0f, 1.0f)},
+                Vertex{glm::vec3( 0.5f,  0.5f,  0.5f), yellow, glm::vec2(0.0f, 1.0f)},
+                // Top face (y = +0.5) — cyan
+                Vertex{glm::vec3(-0.5f,  0.5f,  0.5f), cyan,   glm::vec2(0.0f, 0.0f)},
+                Vertex{glm::vec3( 0.5f,  0.5f,  0.5f), cyan,   glm::vec2(1.0f, 0.0f)},
+                Vertex{glm::vec3( 0.5f,  0.5f, -0.5f), cyan,   glm::vec2(1.0f, 1.0f)},
+                Vertex{glm::vec3(-0.5f,  0.5f, -0.5f), cyan,   glm::vec2(0.0f, 1.0f)},
+                // Bottom face (y = -0.5) — magenta
+                Vertex{glm::vec3(-0.5f, -0.5f, -0.5f), magenta, glm::vec2(0.0f, 0.0f)},
+                Vertex{glm::vec3( 0.5f, -0.5f, -0.5f), magenta, glm::vec2(1.0f, 0.0f)},
+                Vertex{glm::vec3( 0.5f, -0.5f,  0.5f), magenta, glm::vec2(1.0f, 1.0f)},
+                Vertex{glm::vec3(-0.5f, -0.5f,  0.5f), magenta, glm::vec2(0.0f, 1.0f)}
             };
-            indices = {0, 1, 2, 0, 2, 3};
+
+            indices = {
+                0, 1, 2, 0, 2, 3,       // front
+                4, 5, 6, 4, 6, 7,       // back
+                8, 9, 10, 8, 10, 11,    // left
+                12, 13, 14, 12, 14, 15, // right
+                16, 17, 18, 16, 18, 19, // top
+                20, 21, 22, 20, 22, 23  // bottom
+            };
         }
 
         void createVertexBuffer() {
