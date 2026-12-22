@@ -265,6 +265,7 @@ namespace {
         float lastMouseX = 400.0f;
         float lastMouseY = 300.0f;
         bool firstMouse = true;
+        bool cursorCaptured = true;
         
         /**
          * FRAME non-init loop+resize
@@ -350,8 +351,21 @@ namespace {
         }
 
         void mainLoop() {
+            bool escPressed = false;
             while (!glfwWindowShouldClose(window)) {
                 glfwPollEvents();
+                
+                // Toggle cursor capture on Esc press
+                if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS && !escPressed) {
+                    escPressed = true;
+                    cursorCaptured = !cursorCaptured;
+                    glfwSetInputMode(window, GLFW_CURSOR,
+                                     cursorCaptured ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
+                    firstMouse = true;  // reset mouse delta on recapture
+                } else if (glfwGetKey(window, GLFW_KEY_ESCAPE) != GLFW_PRESS) {
+                    escPressed = false;
+                }
+                
                 drawFrame();
             }
 
