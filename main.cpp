@@ -104,6 +104,26 @@ namespace {
         alignas(16) glm::mat4 proj;
     };
 
+    // 3D block map for a subchunk (3×3×1 for now)
+    struct BlockMap {
+        static constexpr int SIZE_X = 3;
+        static constexpr int SIZE_Y = 1;
+        static constexpr int SIZE_Z = 3;
+        std::array<uint8_t, SIZE_X * SIZE_Y * SIZE_Z> blocks{};
+        
+        uint8_t& at(int x, int y, int z) {
+            return blocks[x + z * SIZE_X + y * SIZE_X * SIZE_Z];
+        }
+        
+        const uint8_t& at(int x, int y, int z) const {
+            return blocks[x + z * SIZE_X + y * SIZE_X * SIZE_Z];
+        }
+        
+        void fill(uint8_t id) {
+            blocks.fill(id);
+        }
+    };
+
     class HelloTriangleApplication {
     public:
         void run() {
@@ -781,7 +801,7 @@ namespace {
         }
 
         void createTextureImage() {  // TODO: replace for voxel engine
-            constexpr auto textureFile = STONE_TEXTURE_FILE_PATH;
+            constexpr auto textureFile = DIRT_TEXTURE_FILE_PATH;
 
             int texWidth, texHeight, texChannels;
             std::unique_ptr<stbi_uc, decltype(&stbi_image_free)> pixels(
@@ -1104,48 +1124,71 @@ namespace {
 
         void createModel() {
             constexpr glm::vec3 white{1.0f, 1.0f, 1.0f};
-
-            vertices = {
-                // Front face (z = +0.5)
-                Vertex{.pos = glm::vec3(-0.5f, -0.5f,  0.5f), .color = white, .texCoord = glm::vec2(0.0f, 0.0f)},
-                Vertex{.pos = glm::vec3( 0.5f, -0.5f,  0.5f), .color = white, .texCoord = glm::vec2(1.0f, 0.0f)},
-                Vertex{.pos = glm::vec3( 0.5f,  0.5f,  0.5f), .color = white, .texCoord = glm::vec2(1.0f, 1.0f)},
-                Vertex{.pos = glm::vec3(-0.5f,  0.5f,  0.5f), .color = white, .texCoord = glm::vec2(0.0f, 1.0f)},
-                // Back face (z = -0.5)
-                Vertex{.pos = glm::vec3( 0.5f, -0.5f, -0.5f), .color = white, .texCoord = glm::vec2(0.0f, 0.0f)},
-                Vertex{.pos = glm::vec3(-0.5f, -0.5f, -0.5f), .color = white, .texCoord = glm::vec2(1.0f, 0.0f)},
-                Vertex{.pos = glm::vec3(-0.5f,  0.5f, -0.5f), .color = white, .texCoord = glm::vec2(1.0f, 1.0f)},
-                Vertex{.pos = glm::vec3( 0.5f,  0.5f, -0.5f), .color = white, .texCoord = glm::vec2(0.0f, 1.0f)},
-                // Left face (x = -0.5)
-                Vertex{.pos = glm::vec3(-0.5f, -0.5f, -0.5f), .color = white, .texCoord = glm::vec2(0.0f, 0.0f)},
-                Vertex{.pos = glm::vec3(-0.5f, -0.5f,  0.5f), .color = white, .texCoord = glm::vec2(1.0f, 0.0f)},
-                Vertex{.pos = glm::vec3(-0.5f,  0.5f,  0.5f), .color = white, .texCoord = glm::vec2(1.0f, 1.0f)},
-                Vertex{.pos = glm::vec3(-0.5f,  0.5f, -0.5f), .color = white, .texCoord = glm::vec2(0.0f, 1.0f)},
-                // Right face (x = +0.5)
-                Vertex{.pos = glm::vec3( 0.5f, -0.5f,  0.5f), .color = white, .texCoord = glm::vec2(0.0f, 0.0f)},
-                Vertex{.pos = glm::vec3( 0.5f, -0.5f, -0.5f), .color = white, .texCoord = glm::vec2(1.0f, 0.0f)},
-                Vertex{.pos = glm::vec3( 0.5f,  0.5f, -0.5f), .color = white, .texCoord = glm::vec2(1.0f, 1.0f)},
-                Vertex{.pos = glm::vec3( 0.5f,  0.5f,  0.5f), .color = white, .texCoord = glm::vec2(0.0f, 1.0f)},
-                // Top face (y = +0.5)
-                Vertex{.pos = glm::vec3(-0.5f,  0.5f,  0.5f), .color = white, .texCoord = glm::vec2(0.0f, 0.0f)},
-                Vertex{.pos = glm::vec3( 0.5f,  0.5f,  0.5f), .color = white, .texCoord = glm::vec2(1.0f, 0.0f)},
-                Vertex{.pos = glm::vec3( 0.5f,  0.5f, -0.5f), .color = white, .texCoord = glm::vec2(1.0f, 1.0f)},
-                Vertex{.pos = glm::vec3(-0.5f,  0.5f, -0.5f), .color = white, .texCoord = glm::vec2(0.0f, 1.0f)},
-                // Bottom face (y = -0.5)
-                Vertex{.pos = glm::vec3(-0.5f, -0.5f, -0.5f), .color = white, .texCoord = glm::vec2(0.0f, 0.0f)},
-                Vertex{.pos = glm::vec3( 0.5f, -0.5f, -0.5f), .color = white, .texCoord = glm::vec2(1.0f, 0.0f)},
-                Vertex{.pos = glm::vec3( 0.5f, -0.5f,  0.5f), .color = white, .texCoord = glm::vec2(1.0f, 1.0f)},
-                Vertex{.pos = glm::vec3(-0.5f, -0.5f,  0.5f), .color = white, .texCoord = glm::vec2(0.0f, 1.0f)}
+            
+            // Create and fill block map
+            BlockMap map;
+            map.fill(1);  // fill with dirt (block ID 1)
+            
+            // Helper: add a cube at grid position (gx, gy, gz)
+            auto addCube = [&](int gx, int gy, int gz) {
+                const float ox = static_cast<float>(gx) - 1.0f;  // center the 3×3 grid
+                const float oy = static_cast<float>(gy);
+                const float oz = static_cast<float>(gz) - 1.0f;
+                const uint32_t base = static_cast<uint32_t>(vertices.size());
+                
+                vertices.insert(vertices.end(), {
+                    // Front face (z = +0.5)
+                    Vertex{.pos = {ox-0.5f, oy-0.5f, oz+0.5f}, .color = white, .texCoord = {0, 0}},
+                    Vertex{.pos = {ox+0.5f, oy-0.5f, oz+0.5f}, .color = white, .texCoord = {1, 0}},
+                    Vertex{.pos = {ox+0.5f, oy+0.5f, oz+0.5f}, .color = white, .texCoord = {1, 1}},
+                    Vertex{.pos = {ox-0.5f, oy+0.5f, oz+0.5f}, .color = white, .texCoord = {0, 1}},
+                    // Back face (z = -0.5)
+                    Vertex{.pos = {ox+0.5f, oy-0.5f, oz-0.5f}, .color = white, .texCoord = {0, 0}},
+                    Vertex{.pos = {ox-0.5f, oy-0.5f, oz-0.5f}, .color = white, .texCoord = {1, 0}},
+                    Vertex{.pos = {ox-0.5f, oy+0.5f, oz-0.5f}, .color = white, .texCoord = {1, 1}},
+                    Vertex{.pos = {ox+0.5f, oy+0.5f, oz-0.5f}, .color = white, .texCoord = {0, 1}},
+                    // Left face (x = -0.5)
+                    Vertex{.pos = {ox-0.5f, oy-0.5f, oz-0.5f}, .color = white, .texCoord = {0, 0}},
+                    Vertex{.pos = {ox-0.5f, oy-0.5f, oz+0.5f}, .color = white, .texCoord = {1, 0}},
+                    Vertex{.pos = {ox-0.5f, oy+0.5f, oz+0.5f}, .color = white, .texCoord = {1, 1}},
+                    Vertex{.pos = {ox-0.5f, oy+0.5f, oz-0.5f}, .color = white, .texCoord = {0, 1}},
+                    // Right face (x = +0.5)
+                    Vertex{.pos = {ox+0.5f, oy-0.5f, oz+0.5f}, .color = white, .texCoord = {0, 0}},
+                    Vertex{.pos = {ox+0.5f, oy-0.5f, oz-0.5f}, .color = white, .texCoord = {1, 0}},
+                    Vertex{.pos = {ox+0.5f, oy+0.5f, oz-0.5f}, .color = white, .texCoord = {1, 1}},
+                    Vertex{.pos = {ox+0.5f, oy+0.5f, oz+0.5f}, .color = white, .texCoord = {0, 1}},
+                    // Top face (y = +0.5)
+                    Vertex{.pos = {ox-0.5f, oy+0.5f, oz+0.5f}, .color = white, .texCoord = {0, 0}},
+                    Vertex{.pos = {ox+0.5f, oy+0.5f, oz+0.5f}, .color = white, .texCoord = {1, 0}},
+                    Vertex{.pos = {ox+0.5f, oy+0.5f, oz-0.5f}, .color = white, .texCoord = {1, 1}},
+                    Vertex{.pos = {ox-0.5f, oy+0.5f, oz-0.5f}, .color = white, .texCoord = {0, 1}},
+                    // Bottom face (y = -0.5)
+                    Vertex{.pos = {ox-0.5f, oy-0.5f, oz-0.5f}, .color = white, .texCoord = {0, 0}},
+                    Vertex{.pos = {ox+0.5f, oy-0.5f, oz-0.5f}, .color = white, .texCoord = {1, 0}},
+                    Vertex{.pos = {ox+0.5f, oy-0.5f, oz+0.5f}, .color = white, .texCoord = {1, 1}},
+                    Vertex{.pos = {ox-0.5f, oy-0.5f, oz+0.5f}, .color = white, .texCoord = {0, 1}}
+                });
+                
+                indices.insert(indices.end(), {
+                    base+0,  base+1,  base+2,  base+0,  base+2,  base+3,
+                    base+4,  base+5,  base+6,  base+4,  base+6,  base+7,
+                    base+8,  base+9,  base+10, base+8,  base+10, base+11,
+                    base+12, base+13, base+14, base+12, base+14, base+15,
+                    base+16, base+17, base+18, base+16, base+18, base+19,
+                    base+20, base+21, base+22, base+20, base+22, base+23
+                });
             };
-
-            indices = {
-                0, 1, 2, 0, 2, 3,       // front
-                4, 5, 6, 4, 6, 7,       // back
-                8, 9, 10, 8, 10, 11,    // left
-                12, 13, 14, 12, 14, 15, // right
-                16, 17, 18, 16, 18, 19, // top
-                20, 21, 22, 20, 22, 23  // bottom
-            };
+            
+            // Iterate over block map and generate cubes for non-air blocks
+            for (int z = 0; z < BlockMap::SIZE_Z; z++) {
+                for (int y = 0; y < BlockMap::SIZE_Y; y++) {
+                    for (int x = 0; x < BlockMap::SIZE_X; x++) {
+                        if (map.at(x, y, z) != 0) {  // not air
+                            addCube(x, y, z);
+                        }
+                    }
+                }
+            }
         }
 
         void createVertexBuffer() {
@@ -1474,7 +1517,7 @@ namespace {
             const float time = std::chrono::duration<float>(currentTime - startTime).count();
 
             const UniformBufferObject ubo{
-                .model = rotate(glm::mat4(1.0f), time * glm::radians(90.0f), glm::vec3(0.0f, 0.0f, 1.0f)),
+                .model = rotate(glm::mat4(1.0f), time * glm::radians(90.0f), glm::vec3(0.0f, 1.0f, 0.0f)),
                 .view = lookAt(glm::vec3(2.0f, 2.0f, 2.0f), glm::vec3(0.0f, 0.0f, 0.0f),
                                glm::vec3(0.0f, 0.0f, 1.0f)),
                 .proj = glm::perspective(glm::radians(45.0f),
