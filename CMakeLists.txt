@@ -47,6 +47,7 @@ target_compile_definitions(VulkanPractice PRIVATE
     VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
     "SHADER_FILE_PATH=\"${SLANG_SPIRV}\""
     "MODEL_FILE_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/models/viking_room.obj\""
-    "TEXTURE_FILE_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/textures/viking_room.png\"")
+    "TEXTURE_FILE_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/textures/viking_room.png\""
+    "DIRT_TEXTURE_FILE_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/textures/dirt.png\"")
 target_compile_features(VulkanPractice PRIVATE cxx_std_20)
 target_link_libraries(VulkanPractice PRIVATE Vulkan::Vulkan glfw tinyobjloader::tinyobjloader)
