@@ -350,79 +350,6 @@ namespace {
             createSyncObjects();
         }
 
-        /**
-         * STEP 8 - Main loop
-         * Now that the drawing commands have been wrapped into a command buffer, the main loop is quite straightforward.
-         * We first acquire an image from the swap chain with vkAcquireNextImageKHR. We can then select the appropriate
-         * command buffer for that image and execute it with vkQueueSubmit. Finally, we return the image to the swap chain
-         * for presentation to the screen with vkQueuePresentKHR.
-         *
-         * Operations that are submitted to queues are executed asynchronously. Therefore, we have to use synchronization
-         * objects like semaphores to ensure a correct order of execution. Execution of the draw command buffer must be
-         * set up to wait on image acquisition to finish, otherwise it may occur that we start rendering to an image that
-         * is still being read for presentation on the screen. The vkQueuePresentKHR call in turn needs to wait for
-         * rendering to be finished, for which we'll use a second semaphore that is signaled after rendering completes.
-         */
-        void mainLoop() {
-            bool escPressed = false;
-            auto lastTime = std::chrono::high_resolution_clock::now();
-            while (!glfwWindowShouldClose(window)) {
-                glfwPollEvents();
-                
-                // Delta time for frame-rate independent movement
-                const auto now = std::chrono::high_resolution_clock::now();
-                const float deltaTime = std::chrono::duration<float>(now - lastTime).count();
-                lastTime = now;
-                
-                // Toggle cursor capture on Esc press
-                if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS && !escPressed) {
-                    escPressed = true;
-                    cursorCaptured = !cursorCaptured;
-                    glfwSetInputMode(window, GLFW_CURSOR,
-                                     cursorCaptured ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
-                    firstMouse = true;  // reset mouse delta on recapture
-                } else if (glfwGetKey(window, GLFW_KEY_ESCAPE) != GLFW_PRESS) {
-                    escPressed = false;
-                }
-                
-                // WASD movement (horizontal, based on yaw)
-                if (cursorCaptured) {
-                    constexpr float speed = 3.0f;  // units per second
-                    const float velocity = speed * deltaTime;
-                    
-                    // Forward direction from yaw (horizontal, ignore pitch)
-                    glm::vec3 forward{
-                        std::cos(glm::radians(yaw)),
-                        0.0f,
-                        std::sin(glm::radians(yaw))
-                    };
-                    forward = glm::normalize(forward);
-
-
-                    if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) {
-                        cameraPos += forward * velocity;
-                    }
-                    if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS) {
-                        cameraPos -= forward * velocity;
-                    }
-
-                    glm::vec3 up{0.0f, 1.0f, 0.0f};
-                    glm::vec3 right = glm::normalize(glm::cross(forward, up));
-
-                    if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS) {
-                        cameraPos -= right * velocity;  // strafe left
-                    }
-                    if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS) {
-                        cameraPos += right * velocity;  // strafe right
-                    }
-                }
-                
-                drawFrame();
-            }
-
-            device.waitIdle();
-        }
-
         void cleanupSwapChain() {
             swapChainImageViews.clear();
             swapChain = nullptr;
@@ -446,7 +373,7 @@ namespace {
             createColorResources();
             createDepthResources();
         }
-
+#pragma region step1-instance-physical-device-selection
         /**
          * STEP 1 - Instance and physical device selection
          * A Vulkan application starts by setting up the Vulkan API through a VkInstance. 
@@ -639,7 +566,9 @@ namespace {
             physicalDevice = *devIter;
             msaaSamples = getMaxUsableSampleCount();
         }
+#pragma endregion
 
+#pragma region step2-logical-device-and-queue-families
         /**
          * STEP 2 - Logical device and queue families
          * After selecting the right hardware device to use, you need to create a VkDevice (logical device), 
@@ -705,6 +634,10 @@ namespace {
             queue = vk::raii::Queue(device, queueIndex, 0);
         }
 
+#pragma endregion
+
+#pragma region step3-window-surface-and-swap-chain
+
         /**
          * STEP 3 - Window surface and swap chain
          * Unless you're only interested in offscreen rendering, you will need to create a window to present rendered images to.
@@ -769,8 +702,13 @@ namespace {
             swapChainImages = swapChain.getImages();
         }
 
+#pragma endregion
+
+#pragma region step4-image-views-and-framebuffers
+
         /**
          * STEP 4 - Image views and framebuffers
+         * To draw to an image acquired from the swap chain, we have to wrap it into a VkImageView and VkFramebuffer. An image view references a specific part of an image to be used, and a framebuffer references image views that are to be used for color, depth and stencil targets. Because there could be many different images in the swap chain, we'll preemptively create an image view and framebuffer for each of them and select the right one at draw time.
          */
         void createImageViews() {
             assert(swapChainImageViews.empty());
@@ -802,6 +740,10 @@ namespace {
             descriptorSetLayout = vk::raii::DescriptorSetLayout(device, layoutInfo);
         }
 
+#pragma endregion
+
+#pragma region step5-render-passes
+
         /**
          * STEP 5 - Render passes
          * Render passes in Vulkan describe the type of images that are used during rendering operations,
@@ -812,7 +754,9 @@ namespace {
          * Whereas a render pass only describes the type of images, a VkFramebuffer actually binds specific images
          * to these slots.
          */
+#pragma endregion
 
+#pragma region step6-graphics-pipeline
         /**
          * STEP 6 - Graphics pipeline
          * The graphics pipeline in Vulkan is set up by creating a VkPipeline object. It describes the configurable state
@@ -924,6 +868,10 @@ namespace {
                                                   pipelineCreateInfoChain.get<vk::GraphicsPipelineCreateInfo>());
         }
 
+#pragma endregion
+
+#pragma region step7-command-pools-and-command-buffers
+
         /**
          * STEP 7 - Command pools and command buffers
          * Many Vulkan operations that we want to execute, like drawing operations, need to be submitted to a queue.
@@ -947,6 +895,10 @@ namespace {
             };
             commandPool = vk::raii::CommandPool(device, poolInfo);
         }
+
+#pragma endregion
+
+#pragma region outside-of-order-steps
 
         void createColorResources() {
             const vk::Format colorFormat = swapChainSurfaceFormat.format;
@@ -1731,6 +1683,80 @@ namespace {
 
             memcpy(uniformBuffersMapped[currentImage], &ubo, sizeof(ubo));
         }
+#pragma endregion
+
+#pragma region step8-main-loop
+        /**
+         * STEP 8 - Main loop
+         * Now that the drawing commands have been wrapped into a command buffer, the main loop is quite straightforward.
+         * We first acquire an image from the swap chain with vkAcquireNextImageKHR. We can then select the appropriate
+         * command buffer for that image and execute it with vkQueueSubmit. Finally, we return the image to the swap chain
+         * for presentation to the screen with vkQueuePresentKHR.
+         *
+         * Operations that are submitted to queues are executed asynchronously. Therefore, we have to use synchronization
+         * objects like semaphores to ensure a correct order of execution. Execution of the draw command buffer must be
+         * set up to wait on image acquisition to finish, otherwise it may occur that we start rendering to an image that
+         * is still being read for presentation on the screen. The vkQueuePresentKHR call in turn needs to wait for
+         * rendering to be finished, for which we'll use a second semaphore that is signaled after rendering completes.
+         */
+        void mainLoop() {
+            bool escPressed = false;
+            auto lastTime = std::chrono::high_resolution_clock::now();
+            while (!glfwWindowShouldClose(window)) {
+                glfwPollEvents();
+
+                // Delta time for frame-rate independent movement
+                const auto now = std::chrono::high_resolution_clock::now();
+                const float deltaTime = std::chrono::duration<float>(now - lastTime).count();
+                lastTime = now;
+
+                // Toggle cursor capture on Esc press
+                if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS && !escPressed) {
+                    escPressed = true;
+                    cursorCaptured = !cursorCaptured;
+                    glfwSetInputMode(window, GLFW_CURSOR,
+                                     cursorCaptured ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
+                    firstMouse = true;  // reset mouse delta on recapture
+                } else if (glfwGetKey(window, GLFW_KEY_ESCAPE) != GLFW_PRESS) {
+                    escPressed = false;
+                }
+
+                // WASD movement (horizontal, based on yaw)
+                if (cursorCaptured) {
+                    constexpr float speed = 3.0f;  // units per second
+                    const float velocity = speed * deltaTime;
+
+                    // Forward direction from yaw (horizontal, ignore pitch)
+                    glm::vec3 forward{
+                        std::cos(glm::radians(yaw)),
+                        0.0f,
+                        std::sin(glm::radians(yaw))
+                    };
+                    forward = glm::normalize(forward);
+
+                    if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) {
+                        cameraPos += forward * velocity;
+                    }
+                    if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS) {
+                        cameraPos -= forward * velocity;
+                    }
+
+                    glm::vec3 up{0.0f, 1.0f, 0.0f};
+                    glm::vec3 right = glm::normalize(glm::cross(forward, up));
+
+                    if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS) {
+                        cameraPos -= right * velocity;  // strafe left
+                    }
+                    if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS) {
+                        cameraPos += right * velocity;  // strafe right
+                    }
+                }
+
+                drawFrame();
+            }
+
+            device.waitIdle();
+        }
 
         void drawFrame() {
             // Note: inFlightFences, presentCompleteSemaphores, and commandBuffers are indexed by frameIndex,
@@ -1796,6 +1822,9 @@ namespace {
             frameIndex = (frameIndex + 1) % MAX_FRAMES_IN_FLIGHT;
         }
 
+#pragma endregion
+
+#pragma region step9-i-do-not-know-what-this-is
         [[nodiscard]] vk::raii::ShaderModule createShaderModule(const std::vector<char> &code) const {
             const vk::ShaderModuleCreateInfo createInfo{
                 .codeSize = code.size(), .pCode = reinterpret_cast<const uint32_t *>(code.data())
@@ -1893,7 +1922,9 @@ namespace {
 
             return buffer;
         }
+#pragma endregion
     };
+
 } // namespace
 
 int main() {
