@@ -1,6 +1,7 @@
 /build-sdk/
 /build/
 .idea
+/.vs/
 /cmake-build-debug/
 /shaders/
 /models/
