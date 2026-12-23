@@ -7,3 +7,8 @@
 /models/
 /textures/
 /ref_shaders/
+/vp.sln
+/vp.vcxproj
+/vp.vcxproj.filters
+/vp.vcxproj.user
+/vp/x64/Debug

@@ -33,7 +33,7 @@ import vulkan_hpp;
 #include <glm/gtx/hash.hpp>
 
 #define STB_IMAGE_IMPLEMENTATION
-#include <stb_image.h>
+#include "stb_image.h"
 
 #define TINYOBJLOADER_IMPLEMENTATION
 #include <tiny_obj_loader.h>
@@ -1766,11 +1766,16 @@ namespace {
                 throw std::runtime_error("failed to wait for fence!");
             }
 
-            auto [result, imageIndex] = swapChain.acquireNextImage(
-                UINT64_MAX, *presentCompleteSemaphores[frameIndex], nullptr);
+            vk::Result result;
+            uint32_t imageIndex;
+            try {
+                std::tie(result, imageIndex) = swapChain.acquireNextImage(
+                    UINT64_MAX, *presentCompleteSemaphores[frameIndex], nullptr);
+            } catch (const vk::OutOfDateKHRError &) {
+                recreateSwapChain();
+                return;
+            }
 
-            // Due to VULKAN_HPP_HANDLE_ERROR_OUT_OF_DATE_AS_SUCCESS being defined, eErrorOutOfDateKHR can be checked as a result
-            // here and does not need to be caught by an exception.
             if (result == vk::Result::eErrorOutOfDateKHR) {
                 recreateSwapChain();
                 return;
@@ -1808,9 +1813,14 @@ namespace {
                 .pSwapchains = &*swapChain,
                 .pImageIndices = &imageIndex
             };
-            result = queue.presentKHR(presentInfoKHR);
-            // Due to VULKAN_HPP_HANDLE_ERROR_OUT_OF_DATE_AS_SUCCESS being defined, eErrorOutOfDateKHR can be checked as a result
-            // here and does not need to be caught by an exception.
+            try {
+                result = queue.presentKHR(presentInfoKHR);
+            } catch (const vk::OutOfDateKHRError &) {
+                framebufferResized = false;
+                frameIndex = (frameIndex + 1) % MAX_FRAMES_IN_FLIGHT;
+                recreateSwapChain();
+                return;
+            }
             if ((result == vk::Result::eSuboptimalKHR) || (result == vk::Result::eErrorOutOfDateKHR) ||
                 framebufferResized) {
                 framebufferResized = false;
