@@ -110,13 +110,19 @@ namespace {
         static constexpr int SIZE_Y = 1;
         static constexpr int SIZE_Z = 3;
         std::array<uint8_t, SIZE_X * SIZE_Y * SIZE_Z> blocks{};
-        
+
         uint8_t& at(const int x, const int y, const int z) {
-            return blocks[x + z * SIZE_X + y * SIZE_X * SIZE_Z];
+            const std::size_t index = static_cast<std::size_t>(x)
+                + static_cast<std::size_t>(z) * SIZE_X
+                + static_cast<std::size_t>(y) * SIZE_X * SIZE_Z;
+            return blocks[index];
         }
-        
+
         [[nodiscard]] const uint8_t& at(const int x, const int y, const int z) const {
-            return blocks[x + z * SIZE_X + y * SIZE_X * SIZE_Z];
+            const std::size_t index = static_cast<std::size_t>(x)
+                + static_cast<std::size_t>(z) * SIZE_X
+                + static_cast<std::size_t>(y) * SIZE_X * SIZE_Z;
+            return blocks[index];
         }
         
         void fill(const uint8_t id) {
@@ -958,7 +964,7 @@ namespace {
         void createTextureImage() {  // TODO: replace for voxel engine
             constexpr auto textureFile = DIRT_TEXTURE_FILE_PATH;
 
-            int texWidth, texHeight, texChannels;
+            int texWidth = 0, texHeight = 0, texChannels = 0;
             std::unique_ptr<stbi_uc, decltype(&stbi_image_free)> pixels(
                 stbi_load(textureFile, &texWidth, &texHeight, &texChannels, STBI_rgb_alpha), stbi_image_free);
 
@@ -1481,7 +1487,7 @@ namespace {
             constexpr vk::CommandBufferBeginInfo beginInfo{.flags = vk::CommandBufferUsageFlagBits::eOneTimeSubmit};
             commandBuffer.begin(beginInfo);
 
-            return std::move(commandBuffer);
+            return commandBuffer;
         }
 
         void endSingleTimeCommands(vk::raii::CommandBuffer &&commandBuffer) const {
@@ -1906,8 +1912,12 @@ namespace {
                                                               const vk::DebugUtilsMessengerCallbackDataEXT *
                                                               pCallbackData,
                                                               void *) {
-            if (severity == vk::DebugUtilsMessageSeverityFlagBitsEXT::eError || severity ==
-                vk::DebugUtilsMessageSeverityFlagBitsEXT::eWarning) {
+            constexpr vk::DebugUtilsMessageSeverityFlagsEXT reportableSeverities(
+                vk::DebugUtilsMessageSeverityFlagBitsEXT::eWarning |
+                vk::DebugUtilsMessageSeverityFlagBitsEXT::eError);
+            const vk::DebugUtilsMessageSeverityFlagsEXT severityFlags(severity);
+
+            if ((severityFlags & reportableSeverities) != vk::DebugUtilsMessageSeverityFlagsEXT{}) {
                 std::cerr << "validation layer: type " << to_string(type) << " msg: " << pCallbackData->pMessage <<
                         std::endl;
             }
